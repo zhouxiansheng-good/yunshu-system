@@ -42,6 +42,7 @@ layer: meta
 9. **.yunshu/目录必须先创建**：启用云舒系统时，1-clarify第一步用Write工具创建`.yunshu/`目录（写`.yunshu/.gitkeep`或`.yunshu/context-ledger.md`，Write工具自动创建父目录）。无`.yunshu/`=`checkpoint-validator` Hook阻断，不得继续。所有留底文档（spec-0/round-N-plan/round-N-actual/rehearsal-N/context-ledger）必须写入`.yunshu/`
 10. **记忆文件夹必须先读取**（元优化 2026-07-09，与用户规则1对齐）：会话开始第一步用Read工具读取项目根目录`记忆/`文件夹的三个文档（`短期记忆.md`/`长期记忆.md`/`永久记忆.md`）。文件不存在时用Write工具创建。这是**先于一切任务的第一步**，session-start Hook会输出提示。
 11. **分级激活L1/L2/L3**（元优化 2026-07-09，与用户规则7对齐）：所有任务都启用云舒系统，区别在于级别。L1轻量（简单任务仅[CP]）/L2标准（完整云舒流程）/L3 Loop（八阶段）。详见"何时启用"section。禁止以"简单任务"为借口完全不用云舒系统。
+12. **路径锚定不可违背**（元优化 2026-08-07）：`.yunshu/`和`记忆/`的位置由`.trae/yunshu-path-anchor.env`锚定文件唯⼀决定。session-start Hook会注入绝对路径，AI必须使用注入的绝对路径调用Write/Read工具。禁止在临时目录、主目录或其他位置创建`.yunshu/`或`记忆/`。路径自愈机制（Repair-YunshuPaths）会在每次会话开始时检测并迁移错误位置的文件。
 
 > 🛑 **STOP规则**：以下3个决策点必须暂停执行，输出检查结果后才可继续：
 > - **阶段门禁**：每个Phase Gate切换时（init→plan→execute→accept→deliver）🛑 输出[CP]+决策，无[CP]则Hook阻断
@@ -348,6 +349,43 @@ skill-forge 元技能内化后专用于云舒系统自身的自我维护、扩�
 
 ---
 
+## 路径锚定规则（元优化 2026-08-07）
+
+> **问题背景**：AI大模型在不同会话中可能将`.yunshu/`、`记忆/`创建到不同位置（临时目录、主目录等），导致文件位置不固定、丢失或Hook校验失败。
+
+### 锚定机制
+
+| 组件 | 文件/位置 | 职责 |
+|------|----------|------|
+| 锚定文件 | `.trae/yunshu-path-anchor.env` | 项目根绝对路径的唯⼀真相源 |
+| 路径解析 | `Get-YunshuHookPaths()` | Priority 0读锚定文件→降级到cwd/env/installRoot |
+| 路径自愈 | `Repair-YunshuPaths()` | session-start时检测错误位置→自动迁移到锚定位置 |
+| 路径注入 | `session-start.ps1` | 向AI上下文注入绝对路径（PROJECT_ROOT/.yunshu/记忆/） |
+| 路径保护 | `hard-gate-validator.ps1` | 锚定文件加入受保护文件列表 |
+
+### 锚定文件格式
+
+```env
+YUNSHU_PROJECT_ROOT=<绝对路径>
+YUNSHU_DIR=<绝对路径>\.yunshu
+MEMORY_DIR=<绝对路径>\记忆
+```
+
+### AI行为规则
+
+1. **读取注入路径**：session-start Hook会在上下文中注入`[Yunshu Path Anchor - MANDATORY]`section，包含绝对路径
+2. **使用绝对路径**：调用Write/Read工具时，使用注入的绝对路径，不要自行推导"项目根"
+3. **禁止创建错误位置**：不要在`c:\Users\...\.trae-cn\work\`等临时目录创建`.yunshu/`或`记忆/`
+4. **自愈信任**：如果session-start报告了路径迁移（PATH REPAIR），说明之前有错误位置已被自动修复
+
+### Hook行为规则
+
+1. **锚定优先**：`Get-YunshuHookPaths`首先读锚定文件，锚定失效时降级并自动重建
+2. **每次自愈**：`session-start.ps1`每次触发时调用`Repair-YunshuPaths`，检测临时目录/主目录中的错误位置
+3. **阻断引导**：`checkpoint-validator.ps1`阻断时输出锚定的绝对路径，引导AI到正确位置
+
+---
+
 ## Maker/Checker分离（硬门禁）
 
 每轮阶段4，执行者写round-N-actual.md初稿后，由验证者（Task工具启动的子Agent，独立上下文）审查。**🛑 硬门禁，不可跳过——round-validator Hook强制阻断。**
@@ -479,6 +517,7 @@ skill-forge 元技能内化后专用于云舒系统自身的自我维护、扩�
 9. `.yunshu/`目录必须先创建——1-clarify第一步用Write工具创建
 10. 记忆文件夹必须先读取——会话开始第一步读`记忆/`三文档
 11. 分级激活L1/L2/L3——所有任务都启用，区别在级别。禁止以"简单任务"为借口完全不用
+12. 路径锚定不可违背——`.yunshu/`和`记忆/`位置由锚定文件决定，使用session-start注入的绝对路径，禁止在临时目录创建
 
 > prompt模板：`core/system.md`（系统设定）、`core/checkpoint.md`（CHECKPOINT三档）、`core/spec-templates.md`（spec模板）、`core/workflow-evolution.md`（工作流进化）、`core/rehearsal.md`（预演协议）
 > 反模式黑名单：`core/anti-patterns.md`

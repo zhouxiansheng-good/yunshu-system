@@ -1,0 +1,60 @@
+{
+    "version":  1,
+    "hooks":  {
+                  "SessionStart":  [
+                                       {
+                                           "hooks":  [
+                                                         {
+                                                             "type":  "command",
+                                                             "command":  "powershell -ExecutionPolicy Bypass -NoProfile -File \u0027.trae\\hooks\\session-start.ps1\u0027",
+                                                             "timeout":  30
+                                                         }
+                                                     ]
+                                       }
+                                   ],
+                  "UserPromptSubmit":  [
+                                           {
+                                               "matcher":  "",
+                                               "hooks":  [
+                                                             {
+                                                                 "type":  "command",
+                                                                 "command":  "powershell -ExecutionPolicy Bypass -NoProfile -File \u0027.trae\\hooks\\prompt-analyzer.ps1\u0027",
+                                                                 "timeout":  30
+                                                             }
+                                                         ]
+                                           }
+                                       ],
+                  "Stop":  [
+                               {
+                                   "loop_limit":  3,
+                                   "hooks":  [
+                                                 {
+                                                     "type":  "command",
+                                                     "command":  "powershell -ExecutionPolicy Bypass -NoProfile -File \u0027.trae\\hooks\\checkpoint-validator.ps1\u0027",
+                                                     "timeout":  30
+                                                 }
+                                             ]
+                               },
+                               {
+                                   "loop_limit":  3,
+                                   "hooks":  [
+                                                 {
+                                                     "type":  "command",
+                                                     "command":  "powershell -ExecutionPolicy Bypass -NoProfile -File \u0027.trae\\hooks\\hard-gate-validator.ps1\u0027",
+                                                     "timeout":  30
+                                                 }
+                                             ]
+                               },
+                               {
+                                   "loop_limit":  3,
+                                   "hooks":  [
+                                                 {
+                                                     "type":  "command",
+                                                     "command":  "powershell -ExecutionPolicy Bypass -NoProfile -File \u0027.trae\\hooks\\round-validator.ps1\u0027",
+                                                     "timeout":  30
+                                                 }
+                                             ]
+                               }
+                           ]
+              }
+}

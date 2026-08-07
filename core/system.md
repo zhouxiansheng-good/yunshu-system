@@ -122,3 +122,40 @@ Loop八阶段（与SKILL.md完全一致，0-indexed）：
 > spec文档模板参见 `core/spec-templates.md`
 
 > 完整协议（含三档 CHECKPOINT 选择规则、失败模式 fallback、反模式黑名单、Loop八阶段流程含预演Loop）参见 SKILL.md
+
+---
+
+## 路径锚定规范（元优化 2026-08-07）
+
+> **问题**：AI大模型在不同会话中可能将`.yunshu/`、`记忆/`创建到不同位置，导致文件位置不固定、丢失或Hook校验失败。
+> **解决**：路径锚定机制——锚定文件 + 路径自愈 + 绝对路径注入。
+
+### 锚定文件
+
+- **位置**：`.trae/yunshu-path-anchor.env`
+- **内容**：`YUNSHU_PROJECT_ROOT`（绝对路径）、`YUNSHU_DIR`、`MEMORY_DIR`
+- **创建**：`install-yunshu.ps1`安装时创建；`Get-YunshuHookPaths`降级时自动创建
+- **保护**：`hard-gate-validator.ps1`受保护文件列表
+
+### 路径解析优先级（Get-YunshuHookPaths）
+
+1. 锚定文件（Priority 0，最高）
+2. `$InputData.cwd`（TRAE hook stdin）
+3. `$env:TRAE_PROJECT_DIR`
+4. `$env:YUNSHU_PROJECT_DIR`
+5. `Get-Location`含`.trae`检测
+6. `installRoot`兜底
+
+### 路径自愈（Repair-YunshuPaths）
+
+- **触发**：`session-start.ps1`每次会话开始
+- **检测**：搜索TRAE临时工作目录（`~/.trae-cn/work/`）和用户主目录中的错误位置`.yunshu/`和`记忆/`
+- **迁移**：找到错误位置→递归移动到锚定位置→清理空目录
+- **报告**：迁移结果写入日志和AI上下文（`[Yunshu Path Repair - AUTO-HEALED]`）
+
+### AI行为约束
+
+- session-start注入`[Yunshu Path Anchor - MANDATORY]`section，包含绝对路径
+- AI必须使用注入的绝对路径调用Write/Read工具
+- 禁止在临时目录（`c:\Users\...\.trae-cn\work\`）创建`.yunshu/`或`记忆/`
+- 禁止在用户主目录创建`.yunshu/`或`记忆/`

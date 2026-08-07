@@ -75,6 +75,18 @@
 - [ ] prompt-analyzer.ps1 的复杂度判断与SKILL.md分级激活一致
 - [ ] hard-gate-validator.ps1 受保护文件列表覆盖所有核心文件
 
+### 路径锚定（path_anchor）
+- [ ] `.trae/yunshu-path-anchor.env` 存在且内容正确（YUNSHU_PROJECT_ROOT/YUNSHU_DIR/MEMORY_DIR）
+- [ ] 锚定文件中的路径与实际项目根一致
+- [ ] `Get-YunshuHookPaths` 优先读取锚定文件（Priority 0）
+- [ ] `Repair-YunshuPaths` 函数存在于 yunshu-hook-lib.ps1
+- [ ] `session-start.ps1` 调用 `Repair-YunshuPaths` 并注入绝对路径
+- [ ] `checkpoint-validator.ps1` 阻断时输出锚定的绝对路径
+- [ ] `install-yunshu.ps1` 安装时创建锚定文件
+- [ ] `hard-gate-validator.ps1` 受保护文件列表包含锚定文件
+- [ ] SKILL.md 含路径锚定规则（核心规则#12）和路径锚定section
+- [ ] core/system.md 含路径锚定规范定义
+
 ---
 
 ## 维护规则
