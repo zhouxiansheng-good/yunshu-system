@@ -62,7 +62,14 @@ yunshu-system/
 │   ├── spec-templates.md   spec文档模板
 │   ├── rehearsal.md        脑内预演协议
 │   ├── workflow-evolution.md 工作流进化协议
-│   └── anti-patterns.md    反模式黑名单27条
+│   ├── anti-patterns.md    反模式黑名单27条
+│   └── skill-forge/        skill-forge内化（自我维护/扩展/优化/验收）
+│       ├── _index.md         入口路由
+│       ├── principles.md     原则与边界
+│       ├── build.md          构建扩展协议
+│       ├── maintain.md       维护巡检协议
+│       ├── recover.md        自愈修复协议
+│       └── review.md         验收发布协议
 ├── roles/                ← 角色能力层（高内聚：每个角色独立）
 │   ├── explorer.md         探索者十大能力
 │   ├── manager.md          管理者六大能力
@@ -288,6 +295,27 @@ yunshu-system/
 **模块使用流程**：1-clarify阶段读`modules/_index.md` → 任务需要某能力 → 路由到对应模块 → 模块按接口规范执行 → 返回结构化结果
 
 **新增模块流程**：在`modules/`下创建模块文件夹 → 写`_module.md`接口规范 → 在`modules/_index.md`注册 → 可用
+
+---
+
+## 自我维护层（skill-forge 内化）
+
+> **入口路由** → `core/skill-forge/_index.md`
+
+skill-forge 元技能内化后专用于云舒系统自身的自我维护、扩展、优化和验收。原 skill-forge 的四组件（build/maintenance/recovery/review）已适配云舒五层架构，使用语义命名替代编号目录。
+
+| 流程 | mode | 协议路径 | 职责 |
+|------|------|---------|------|
+| 构建/扩展 | build | `core/skill-forge/build.md` | 新建/重构/扩展云舒组件 |
+| 维护/巡检 | maintain | `core/skill-forge/maintain.md` | 结构收口、引用检查、术语清理 |
+| 修复/自愈 | recover | `core/skill-forge/recover.md` | 修复断链、漂移、失效、冲突 |
+| 验收/发布 | review | `core/skill-forge/review.md` | [AR]验收、版本发布 |
+
+**触发关键词**：云舒维护、云舒扩展、云舒优化、云舒自愈、云舒验收、新建云舒模块、重构云舒
+
+**核心适配**：L0-L3技能层级→云舒五层架构；Layer A/B分离→功能层vs验证约束层；独立验收清单→[AR]对抗式审查；无状态巡检→.yunshu/状态留底+[CP]检查点
+
+**原则与边界** → `core/skill-forge/principles.md`
 
 ---
 

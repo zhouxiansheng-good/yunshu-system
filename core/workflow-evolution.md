@@ -273,6 +273,13 @@
 - 非Loop模式下：6-evolve在5-deliver之后执行
 - 6-evolve本身不需要Loop——它是单次捕获/更新操作
 
+### 7.5 与skill-forge的关系
+
+- **工作流进化**（6-evolve）捕获的是**任务执行模式**，存入`.yunshu/workflows/`
+- **skill-forge** 维护的是**云舒系统自身的结构和协议**，存入`core/skill-forge/`
+- 两者目标不同：工作流进化让云舒更好地执行任务；skill-forge让云舒自身保持健康
+- 当工作流进化发现云舒系统结构需要调整时，路由到`core/skill-forge/build.md`（扩展）或`core/skill-forge/maintain.md`（维护）
+
 ---
 
 ## 八、反模式
