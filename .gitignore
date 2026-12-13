@@ -1,0 +1,34 @@
+# Backup files
+*.bak
+*.bak.*
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor files
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Generated Python bytecode
+__pycache__/
+*.py[cod]
+
+# 独立视觉资料包
+domain-templates/design/design-systems/
+domain-templates/visual/references/
+
+# Keep private memory, task history, credentials and backups local.
+/library/
+.yunshu/
+.env
+.env.*
+*.bak-*
+.venv/

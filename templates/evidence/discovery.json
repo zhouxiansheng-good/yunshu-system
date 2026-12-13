@@ -1,0 +1,84 @@
+{
+  "kind": "discovery",
+  "stage": "prototype",
+  "goal": "用只读样例验证库存查询的最小路径",
+  "user_request": {
+    "artifact": "inputs/request.txt",
+    "quote": "我想做一个库存管理工具，先看看现有台账。",
+    "line_start": 1,
+    "line_end": 1,
+    "locator": "用户原始请求"
+  },
+  "scope": {
+    "in": [
+      "读取样例台账并生成库存查询原型"
+    ],
+    "out": [
+      "改写真实库存",
+      "正式上线"
+    ]
+  },
+  "journey": [
+    "选择一份只读样例",
+    "按商品定位记录",
+    "查看数量与来源行"
+  ],
+  "acceptance": [
+    "查询结果可回溯样例行，原文件不变"
+  ],
+  "gaps": [
+    {
+      "id": "sample-format",
+      "question": "台账里数量和商品标识是什么格式？",
+      "category": "fact",
+      "impact": "high",
+      "blocks": [
+        "prototype",
+        "delivery"
+      ],
+      "strategy": "inspect",
+      "status": "open",
+      "reason": "先读已有样例可确认，不需要用户设计字段。",
+      "next_action": "检查样例列名、数量格式和重复标识，保存观察结果。",
+      "evidence": []
+    },
+    {
+      "id": "storage",
+      "question": "原型怎样保留查询结果？",
+      "category": "technical",
+      "impact": "low",
+      "blocks": [
+        "prototype",
+        "delivery"
+      ],
+      "strategy": "assume",
+      "status": "assumed",
+      "reason": "只读原型无需引入持久化数据库。",
+      "conclusion": "先在内存计算，查询结束即可丢弃。",
+      "reversible": true,
+      "rollback": "以后增加本地持久化接口，不改变原始输入。",
+      "revisit_when": "需要跨会话保存编辑或多人同时写入时"
+    },
+    {
+      "id": "negative-stock",
+      "question": "正式系统遇到负库存时，应阻止出库还是允许登记并标记待核对？",
+      "category": "business",
+      "impact": "high",
+      "blocks": [
+        "delivery"
+      ],
+      "strategy": "ask",
+      "status": "open",
+      "reason": "只读原型不执行出库，当前可以继续查样例。",
+      "why_user": "台账显示的负数不能单独证明业务允许超额出库；先查已有业务约定，仍缺失时再问负责人。",
+      "options": [
+        "阻止超额出库：保护库存约束，但需先补录或纠正数量。",
+        "允许登记并标记待核对：能记录现场动作，但要建立后续核对责任。"
+      ],
+      "recommendation": "正式实现出库前依据实际业务约定决定；原型只展示原始记录。",
+      "next_action": "读取现有出库规则；仍缺失且即将实现出库时询问业务负责人。",
+      "evidence": []
+    }
+  ],
+  "next_action": "实际检查台账样例后，构建不改原文件的查询原型，以查询可回溯为退出条件。"
+}

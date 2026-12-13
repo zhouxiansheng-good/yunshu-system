@@ -1,0 +1,23 @@
+# Optional local service. Docker must already support Linux containers.
+# This configuration has been source-checked; do not claim it has run without a live check.
+name: yunshu-memory
+services:
+  hindsight:
+    image: ghcr.io/vectorize-io/hindsight:0.10.1@sha256:b4d3b76f363aa40cf348450e7f8f52a50653008731b99824b14623a196182e73
+    ports:
+      - "127.0.0.1:8888:8888"
+      - "127.0.0.1:9999:9999"
+    environment:
+      HINDSIGHT_API_LLM_PROVIDER: none
+      HINDSIGHT_API_EMBEDDINGS_PROVIDER: local
+      HINDSIGHT_API_EMBEDDINGS_LOCAL_FORCE_CPU: "true"
+      HINDSIGHT_API_RERANKER_PROVIDER: rrf
+      # Multilingual candidate; downloads a model on first start. Evaluate Chinese retrieval.
+      # Its 128-token model limit can truncate long chunks. Do not change models in a populated DB.
+      HINDSIGHT_API_EMBEDDINGS_LOCAL_MODEL: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+      HF_HOME: /home/hindsight/.pg0/model-cache
+    volumes:
+      - memory-data:/home/hindsight/.pg0
+    restart: "no"
+volumes:
+  memory-data:

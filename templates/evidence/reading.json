@@ -1,0 +1,69 @@
+{
+  "kind": "reading",
+  "document": "sources/spec.txt",
+  "questions": [
+    {
+      "id": "limits",
+      "question": "容量及例外是什么？",
+      "required": true
+    }
+  ],
+  "reads": [
+    {
+      "reader": "primary",
+      "report": "reads/primary.md",
+      "coverage": "填写实际读过的章节及缺口",
+      "answers": [
+        {
+          "question": "limits",
+          "status": "found",
+          "answer": "默认容量为 10。",
+          "evidence": [
+            {
+              "quote": "Default capacity is 10.",
+              "line_start": 1,
+              "line_end": 1,
+              "locator": "原文容量章节"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "reader": "independent",
+      "report": "reads/independent.md",
+      "coverage": "填写实际读过的章节及缺口",
+      "answers": [
+        {
+          "question": "limits",
+          "status": "found",
+          "answer": "默认容量为 10。",
+          "evidence": [
+            {
+              "quote": "Default capacity is 10.",
+              "line_start": 1,
+              "line_end": 1,
+              "locator": "原文容量章节"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "comparisons": [
+    {
+      "question": "limits",
+      "classification": "match",
+      "confirmed": true,
+      "resolution": "填写回原文核对后的适用条件、例外与合并结论",
+      "evidence": [
+        {
+          "quote": "Default capacity is 10.",
+          "line_start": 1,
+          "line_end": 1,
+          "locator": "原文容量章节"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "kind": "visual-baseline",
+  "artifacts": [
+    "app.html",
+    "styles.css"
+  ],
+  "views": [
+    "desktop",
+    "mobile"
+  ]
+}

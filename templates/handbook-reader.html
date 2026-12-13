@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{PAGE_TITLE}}</title>
+<style>
+:root{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;color:#20312e;background:#f5f7f6;line-height:1.85;font-size:15px}
+*{box-sizing:border-box}body{margin:0}a{color:#00776e;text-underline-offset:3px}a:hover{color:#004b45}
+.bar{background:#163e38;color:white;padding:12px 28px;display:flex;justify-content:space-between;gap:20px}.brand{font-weight:700}
+.layout{display:grid;grid-template-columns:290px minmax(0,970px);gap:30px;max-width:1330px;margin:auto;padding:28px 24px}
+aside{position:sticky;top:20px;height:calc(100vh - 40px);overflow:auto;background:#fff;border:1px solid #dce5e1;border-radius:8px;padding:18px}summary{font-weight:700;cursor:pointer}label{display:block;font-size:13px;margin:14px 0 4px}input{font:inherit;width:100%;padding:8px 10px;border:1px solid #b9cbc4;border-radius:4px}nav a{display:block;text-decoration:none;line-height:1.5;padding:6px 8px;border-radius:4px}nav a:hover{background:#eaf5f0}nav a.chapter{font-weight:700;margin-top:10px}nav a.feature{padding-left:20px;font-size:13px}[hidden]{display:none!important}.count{font-size:12px;color:#64756f;margin:6px 0}
+main{min-width:0;background:#fff;border:1px solid #dce5e1;padding:34px 42px;border-radius:8px;overflow-wrap:anywhere}h1{font-size:28px;line-height:1.45;margin:0 0 18px;color:#123d34}h2{font-size:23px;border-bottom:2px solid #cfe2da;padding-bottom:12px;margin:48px 0 24px;color:#164f43}h3{font-size:19px;margin:34px 0 14px;color:#164f43}p{margin:12px 0}li{margin:5px 0}ul,ol{padding-left:25px}table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:10px 12px;border:1px solid #d9e3dd;text-align:left;vertical-align:top}th{background:#edf5f1}img{display:block;max-width:100%;height:auto;border:1px solid #d8e3de;border-radius:5px;margin:20px auto 8px}a[id],h2,h3{scroll-margin-top:24px}code{font-size:.92em;background:#edf3f0;padding:1px 4px}pre{overflow:auto}.top{position:fixed;bottom:18px;right:20px;background:#164f43;color:white;padding:8px 15px;border-radius:5px;text-decoration:none}.table-scroll{overflow:auto}
+@media(max-width:850px){.layout{display:block;padding:14px}.bar{padding:12px 16px;font-size:13px;flex-wrap:wrap;gap:4px}aside{position:static;height:auto;margin-bottom:14px;padding:14px}aside nav{max-height:45vh;overflow:auto}main{padding:24px 19px}h1{font-size:25px}h2{font-size:21px}h3{font-size:18px}.top{right:12px;bottom:12px}}
+@media print{.bar,aside,.top{display:none}.layout{display:block;padding:0}main{border:0;padding:0}h2,h3{break-after:avoid}img,table{break-inside:avoid}a{color:inherit}}
+</style>
+</head>
+<body id="handbook-top">
+<header class="bar"><span class="brand">{{PAGE_TITLE}}</span><span>{{DOCUMENT_META}}</span></header>
+<div class="layout">
+<aside id="handbook-sidebar" hidden><details open id="handbook-navigation"><summary>功能目录</summary><label for="handbook-search">搜索功能目录</label><input id="handbook-search" type="search" placeholder="输入功能名称" autocomplete="off"><p class="count" id="handbook-matches" aria-live="polite"></p><nav aria-label="功能目录"></nav></details></aside>
+<main id="handbook-content">{{CONTENT_HTML}}</main>
+</div><a class="top" href="#handbook-top">回到顶部</a>
+<script>
+// 目录与数量来自当前正文；不携带示例项目的数据或固定计数。
+const main=document.querySelector('#handbook-content');
+const nav=document.querySelector('#handbook-sidebar nav');
+const items=[];let chapter=null;let fallback=0;
+for(const heading of main.querySelectorAll('h2,h3')){
+  if(heading.textContent.trim()==='目录')continue;
+  const previous=heading.previousElementSibling;
+  const explicit=previous?.tagName==='A'?previous:
+    previous?.tagName==='P'&&!previous.textContent.trim()?previous.querySelector('a[id]'):null;
+  let id=heading.id||explicit?.id||'';
+  if(!id){do{id='reader-section-'+(++fallback)}while(document.getElementById(id));heading.id=id;}
+  const a=document.createElement('a');a.href='#'+encodeURIComponent(id);a.textContent=heading.textContent;
+  const isChapter=heading.tagName==='H2';a.className=isChapter?'chapter':'feature';
+  const item={a,id,text:a.textContent.toLocaleLowerCase(),chapter:null,isChapter};
+  if(isChapter)chapter=item;else item.chapter=chapter;
+  items.push(item);nav.append(a);
+}
+const count=items.filter(x=>!x.isChapter).length;
+document.querySelector('#handbook-matches').textContent=count+' 个功能条目';
+document.querySelector('#handbook-sidebar').hidden=!items.length;
+document.querySelector('#handbook-search').addEventListener('input',event=>{
+  const term=event.target.value.trim().toLocaleLowerCase();
+  const visible=new Set();
+  for(const item of items){if(!term||item.text.includes(term)||item.chapter?.text.includes(term)){visible.add(item);if(item.chapter)visible.add(item.chapter);}}
+  for(const item of items)item.a.hidden=!visible.has(item);
+  const matched=items.filter(x=>!x.isChapter&&visible.has(x)).length;
+  document.querySelector('#handbook-matches').textContent=matched?matched+' 个功能条目':'没有匹配的功能';
+});
+const details=document.querySelector('#handbook-navigation');
+if(matchMedia('(max-width:850px)').matches)details.open=false;
+nav.addEventListener('click',event=>{
+  const a=event.target.closest('a');if(!a)return;
+  if(matchMedia('(max-width:850px)').matches)details.open=false;
+  const target=document.getElementById(decodeURIComponent(a.hash.slice(1)));
+  if(target){event.preventDefault();location.hash=a.hash;target.scrollIntoView();}
+});
+for(const table of main.querySelectorAll('table')){const wrapper=document.createElement('div');wrapper.className='table-scroll';table.before(wrapper);wrapper.append(table);}
+</script>
+</body></html>

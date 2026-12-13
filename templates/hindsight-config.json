@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "enabled": false,
+  "library": "/replace/with/your/absolute/library/path",
+  "endpoint": "http://127.0.0.1:8888",
+  "bank_id": "yunshu-personal",
+  "namespace": "yunshu",
+  "timeout_seconds": 3,
+  "retain_timeout_seconds": 60,
+  "max_tokens": 512,
+  "max_results": 20
+}

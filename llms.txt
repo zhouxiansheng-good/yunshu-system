@@ -1,0 +1,32 @@
+# Yunshu 4.0.2
+
+> Project-local checkpoints and file verification for AI coding assistants. Primary documentation is in Chinese. Source available for noncommercial use.
+
+## Start here
+
+- [中文](README.md)
+- [English](README.en.md)
+- [Offline example](examples/quote.py) Run `python examples/quote.py` from this repository with Python 3.10+. Expect four PASS lines. Uses a temporary project.
+- [Agent workflow](SKILL.md) Host integration and task selection.
+- [CLI reference](references/runtime.md) Commands, JSON input and state.
+- [MCP](references/mcp-runtime.md) Project binding and tool contracts.
+- [Evidence](docs/verification.md) Regression results, environment and scope.
+- [License](LICENSE) PolyForm Noncommercial 1.0.0.
+
+## Inspect a project
+
+From this repository in PowerShell or Bash, replace PROJECT_ROOT with the absolute path to your project and PROJECT_ID with its stable ID.
+
+```sh
+python -B -X utf8 scripts/yunshu.py start --root "PROJECT_ROOT" --project PROJECT_ID --mode review --offline --query "Review current progress"
+```
+
+For a known task, use `task inspect` with --root and --task. Check the returned snapshot and inspection issues before proposing a write. File hashes tell you whether content changed. Review correctness separately. Keep .yunshu/ and the user's library private.
+
+## Implementation
+
+- [Task state](scripts/yunshu.py)
+- [Read-only startup](scripts/boot.py)
+- [Delivery lifecycle](scripts/delivery.py)
+- [MCP server](scripts/yunshu_mcp.py)
+- [Tests](tests/)

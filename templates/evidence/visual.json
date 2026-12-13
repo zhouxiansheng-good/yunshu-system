@@ -1,0 +1,32 @@
+{
+  "kind": "visual",
+  "baseline": "evidence/visual-baseline-v1.json",
+  "views": [
+    {
+      "view": "desktop",
+      "image": "shots/desktop.png",
+      "render_log": "shots/desktop.txt",
+      "target": "填写实际页面、状态及视口",
+      "render_result": "pass",
+      "reviewer": "填写实际查看者",
+      "assessment": "填写实际观察和对照的验收条件",
+      "verdict": "unverified",
+      "issues": [
+        "尚未实际看图"
+      ]
+    },
+    {
+      "view": "mobile",
+      "image": "shots/mobile.png",
+      "render_log": "shots/mobile.txt",
+      "target": "填写实际页面、状态及视口",
+      "render_result": "pass",
+      "reviewer": "填写实际查看者",
+      "assessment": "填写实际观察和对照的验收条件",
+      "verdict": "unverified",
+      "issues": [
+        "尚未实际看图"
+      ]
+    }
+  ]
+}

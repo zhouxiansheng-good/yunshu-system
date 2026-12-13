@@ -1,0 +1,32 @@
+{
+  "kind": "claims",
+  "sources": [
+    {
+      "id": "official",
+      "artifact": "sources/spec.txt",
+      "origin": "本次原始来源 URL 或文档标识",
+      "date": "unknown",
+      "type": "primary",
+      "independence": "original-publisher"
+    }
+  ],
+  "claims": [
+    {
+      "id": "limit",
+      "statement": "版本 2 的默认容量为 10；迁移项目的例外单列。",
+      "required": true,
+      "status": "supported",
+      "min_independent_sources": 1,
+      "evidence": [
+        {
+          "source": "official",
+          "relation": "supports",
+          "quote": "Default capacity is 10.",
+          "line_start": 1,
+          "line_end": 1,
+          "locator": "原文容量章节"
+        }
+      ]
+    }
+  ]
+}
