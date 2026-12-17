@@ -58,6 +58,27 @@ class BootTests(unittest.TestCase):
         })
         return yunshu.task_init(Namespace(root=str(self.root), input=str(init_input), task=name, initial_phase=phase))
 
+    def test_routes_value_questions_without_conflating_formatting(self):
+        before = self.snapshot()
+        for query in ("帮我按规格表查这个型号的上限", "按价目表核对费用", "规范里这一档为什么查不到",
+                      "按表中条件查出需要的参数", "这张跨页续表里净面积是多少",
+                      "查表 4，B 型在盘点时净面积是多少？", "不要只做排版，要按规范核对限值",
+                      "根据分区面积表，盘点时实际可用面积是多少", "按这张表看还剩多少",
+                      "按设备手册选取 B 机型的额定值", "查表 7.3 的第 10 列查值"):
+            with self.subTest(query=query):
+                result = self.run_boot(query=query)
+                full = self.run_boot(query=query, detail=True)
+                route, = [r for r in result["support"]["tools"] if r["name"] == "table-lookup"]
+                self.assertTrue(Path(route["path"]).is_file())
+                self.assertIn(route, full["startup"]["tools"])
+        for query in ("表格只改排版，保留数值", "查表情包", "帮我写安装手册", "把表格的字体放大",
+                      "按规范命名文件", "不用核对数值，原表直接归档", "你好", "做一份面积表，表里有多少字段",
+                      "把费用表做成图，保留数值", "设置价格表样式，统一单位"):
+            with self.subTest(query=query):
+                tools = self.run_boot(query=query)["support"].get("tools", [])
+                self.assertNotIn("table-lookup", [t["name"] for t in tools])
+        self.assertEqual(self.snapshot(), before)
+
     def test_fresh_boot_is_read_only(self):
         before = self.snapshot()
         result = self.run_boot()
@@ -143,6 +164,92 @@ class BootTests(unittest.TestCase):
         self.assertEqual(preferences[0]['exceptions'], [exception])
         self.assertEqual(detailed['startup']['experience'][0]['instruction'], 'Inspect each artifact before updating.')
         self.assertEqual(set(detailed['startup']['conflicts'][0]['cards']), {'workflow-software', 'workflow-data'})
+        self.assertEqual(self.snapshot(), before)
+
+    def done(self, name, goal, summary, project="p1"):
+        initial = yunshu.task_init(Namespace(root=str(self.root), task=name), data={
+            "goal": goal, "acceptance": ["核实原件"], "project": project,
+            "summary": "开始", "decisions": ["原决定不会自动变成当前要求。"],
+        })
+        artifact = name + ".txt"
+        (self.root / artifact).write_text("核对成功", encoding="utf8")
+        return yunshu.commit_checkpoint(self.root, Namespace(task=name, library=None), {
+            "phase":"done", "parent":initial["snapshot"], "summary":summary, "next_action":"已完成",
+            "acceptance_met":["核实原件"], "artifacts":[artifact], "learning":"测试",
+            "verification":[dict(artifact=artifact, method="核对原件", result="pass")],
+        })
+
+    def test_topic_returns_verified_same_project_heads_without_a_second_read(self):
+        old = self.done("green", "青橙导出模板", "模板已经交付")
+        self.done("foreign", "青橙导出模板", "外项目", project="p2")
+        self.done("different", "蓝色导出模板", "已经交付")
+        self.init_task("a")
+        self.init_task("b")
+        before = self.snapshot()
+        with patch.object(yunshu, "snapshots", wraps=yunshu.snapshots) as history:
+            result = self.run_boot(query="上次的青橙导出模板进展怎么样了？")
+            self.assertEqual(history.call_count, 5)
+        self.assertEqual(result["selection"], "choose_pending")
+        self.assertIsNone(result["task"])
+        row, = result["related_work"]
+        self.assertTrue(row["historical"])
+        for field in ("task", "phase", "snapshot", "goal", "summary", "created_at"):
+            self.assertEqual(row[field], old[field])
+        self.assertNotIn("decisions", row)
+        self.assertEqual(self.run_boot(query="继续青橙导出模板", detail=True)["related_work"], [row])
+        check = self.run_boot(query="上次的青橙导出模板", task=row["task"], detail=True)
+        self.assertNotIn("related_work", check)
+        self.assertEqual(check["task"]["decisions"], old["decisions"])
+        self.assertEqual(self.snapshot(), before)
+
+    def test_no_weak_matches_or_new_authority(self):
+        self.done("one", "青橙导出模板", "有一份测试方案，含模板和系统")
+        self.init_task("pending")
+        before = self.snapshot()
+        for query in ("你好", "继续", "能接着做吗", "之前的工作怎么办", "看看 Sculta",
+                      "上次的蓝色导出模板进展怎么样了", "这次重新做一个青橙导出模板，不沿用上次决定",
+                      "别查上次的青橙导出模板", "另一个项目上次的青橙导出模板",
+                      "帮我做一个测试方案", "上次的青橙导出模板 PDF", "我今天心里有点紧"):
+            with self.subTest(query=query):
+                result = self.run_boot(query=query)
+                self.assertNotIn("related_work", result)
+                self.assertEqual(result["task"]["id"], "pending")
+        self.assertEqual(self.run_boot(query="上次提过的测试方案，用的哪句话？")["related_work"][0]["task"], "one")
+        self.assertEqual(self.snapshot(), before)
+
+    def test_complete_pronoun_and_repeated_suffix(self):
+        self.assertEqual(boot._topic("上次我们的记忆系统怎么样了"), ("记忆系统",))
+        self.assertEqual(boot._topic("上次" + "了吗" * 40 + "测试"), ("了吗" * 40 + "测试",))
+        self.assertEqual(boot._topic("上次的记忆系统" + "怎么样了" * 100), ("记忆系统",))
+
+    def test_bounded_and_preserves_current_rules(self):
+        for i in range(5):
+            self.done("same-" + str(i), "蓝山风铃" + str(i) + "。"*400, "长条件。" * 4000)
+        result = self.run_boot(query="上次蓝山风铃进度")
+        self.assertEqual(len(result["related_work"]), 3)
+        self.assertTrue(all(len(r["goal"]) <= 120 and "summary" not in r for r in result["related_work"]))
+        self.assertEqual(result["selection"], "empty")
+        self.assertIn("support", result)
+        self.assertFalse(result["rules"]["detail_required"])
+        self.assertEqual([r["task"] for r in result["related_work"]], ["same-4","same-3","same-2"])
+
+    def test_version_and_latin_tokens_do_not_leak_to_other_products(self):
+        self.done("other", "northwind 24.2.0", "已修复检索")
+        self.done("prior", "Wind 4.2.0", "已修复检索")
+        for word in ["上次的 Wind 4.2.0", "status of WIND", "上次 4.2.0 的检索"]:
+            result = self.run_boot(query=word)
+            self.assertEqual([r["task"] for r in result["related_work"]], ["prior"])
+        self.assertNotIn("related_work", self.run_boot(query="上次 Wind 4.3.0"))
+
+    def test_integrity_errors_disable_historical_recommendations(self):
+        self.done("one", "测试方案", "核实成功")
+        ref = self.done("other", "无关", "已完成")
+        paths = list(yunshu.task_dir(self.root, ref["task"]).glob("*" + ref["snapshot"] + ".json"))
+        paths[0].write_text("{}", encoding="utf8")
+        before = self.snapshot()
+        result = self.run_boot(query="上次测试方案")
+        self.assertTrue(result["rules"]["detail_required"])
+        self.assertNotIn("related_work", result)
         self.assertEqual(self.snapshot(), before)
 
 

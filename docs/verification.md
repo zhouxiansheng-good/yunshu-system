@@ -1,17 +1,17 @@
-<!-- yunshu-summary:4547bfc366926d6faeabaf5152ad8e11aa78172c4d6c1306e01298d355197b4d -->
-云舒 4.0.2 的 301 个回归用例。Windows 通过 296 项，5 个符号链接用例在 Linux 容器补测通过。附逐项结果与复验命令。
+<!-- yunshu-summary:e697fa4db853be4aa066a54836ac54f54b627c5c03c3a473db491cb90c73e9cb -->
+云舒 4.5.0 有 376 个不同的回归用例。Windows 通过 371 项，Linux 容器补测通过 5 项。
 <!-- /yunshu-summary -->
-# 云舒 4.0.2 · Test results
+# 云舒 4.5.0 · Test results
 
-**2026-12-13** · [逐项结果 / Results CSV](results.csv) · [测试源码 / Test suite](../tests/)
+**2026-12-17** · [逐项结果 / Results CSV](results.csv) · [测试源码 / Test suite](../tests/)
 
-301 个不同的测试用例均有一次通过记录。Windows 主机缺少创建符号链接的权限，5 项跳过后在 Linux 容器中补测通过。
+376 个不同的测试用例均有一次通过记录。Windows 主机缺少创建符号链接的权限，5 项跳过后在 Linux 容器中补测通过。
 
-All 301 unique test IDs passed across two runs. Windows lacked permission to create symlinks. The Linux run covered only those five skipped tests.
+All 376 unique test IDs passed across two runs. Windows lacked permission to create symlinks. The Linux run covered only those five skipped tests.
 
 | 运行环境 / Environment | 执行范围 / Selected | 通过 / Passed | 跳过 / Skipped | 失败或出错 / Failed or errored |
 | --- | ---: | ---: | ---: | ---: |
-| Windows · Python 3.12.10 | 301 | 296 | 5 | 0 |
+| Windows · Python 3.12.10 | 376 | 371 | 5 | 0 |
 | Linux · Docker | 5 | 5 | 0 | 0 |
 
 CSV 每行对应一个测试编号。`not_run` 表示该项未在 Linux 补测。统计只反映这些回归测试，不衡量模型的任务成功率或节省的时间。

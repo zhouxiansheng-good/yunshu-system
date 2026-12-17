@@ -18,24 +18,27 @@ def contract(core):
     return naming
 
 
-def inspect(root, core, project=None, selected=None, *, own_lock=False):
+def inspect(root, core, project=None, selected=None, *, own_lock=False, locked_task=None, heads=None):
     core.require(root.is_dir(), 'Project root must already exist.')
     core.require(own_lock or not (core.child(root, '.yunshu') / '.yunshu.lock').exists(),
                  'State is locked; retry after the current writer finishes.')
     names = contract(core)
     groups = {key: [] for key in GROUPS}
     errors = []
+    feedback = []
     directory = core.child(root, '.yunshu/tasks')
     for folder in sorted(directory.iterdir()) if directory.exists() else []:
         if not folder.is_dir():
             continue
         try:
             target = core.task_dir(root, folder.name)
-            core.require(not (target / '.yunshu.lock').exists(), 'Task is locked.')
+            owned = own_lock and folder.name == locked_task
+            core.require(owned or not (target / '.yunshu.lock').exists(), 'Task is locked.')
             before = [p.name for p in core.snapshot_files(target)]
-            state = core.snapshots(root, folder.name)[-1]
+            history = core.snapshots(root, folder.name)
+            state = history[-1]
             core.require(before == [p.name for p in core.snapshot_files(target)] and
-                         not (target / '.yunshu.lock').exists(), 'Task changed during inspection; reread.')
+                         (owned or not (target / '.yunshu.lock').exists()), 'Task changed during inspection; reread.')
             if project and state['project'] != project:
                 continue
             phase = state['phase']
@@ -47,6 +50,13 @@ def inspect(root, core, project=None, selected=None, *, own_lock=False):
                        artifacts=[v['path'] for v in state['artifacts']],
                        verification=[v['path'] for v in state['verification']])
             groups[group].append(row)
+            if heads is not None and project and group != "planned":
+                heads.append(state)
+            if project:
+                for snap in history:
+                    if snap["project"] == project:
+                        feedback.extend(dict(event, at=snap["created_at"], task=snap["task"], seq=snap["seq"])
+                                        for event in snap.get("feedback", []))
         except (core.YunshuError, OSError, ValueError, KeyError, TypeError) as exc:
             errors.append({'task': folder.name, 'error': str(exc)})
     groups['planned'].sort(key=lambda v: (-v['priority'], v['created_at'], v['task']))
@@ -63,6 +73,7 @@ def inspect(root, core, project=None, selected=None, *, own_lock=False):
                    if p.is_file() and p.suffix.lower() in ('.md', '.json')) if base.exists() else []
     contract_report = names.scan(root) if names else None
     return {'groups': groups, 'counts': {k: len(v) for k, v in groups.items()},
+            **({'feedback': feedback} if feedback else {}),
             'contract': contract_report,
             'folders': {k: f'.yunshu/{name}/索引.md' for k, name in GROUPS.items()},
             'recommendation': recommendation['task'] if recommendation else None,

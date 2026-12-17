@@ -1,13 +1,17 @@
-# Yunshu 4.0.2
+# Yunshu 4.5.0
 
-> Project-local checkpoints and file verification for AI coding assistants. Primary documentation is in Chinese. Source available for noncommercial use.
+> Project-local memory, preferences, reusable skills and file verification for AI coding assistants. The host chooses its own plan. Primary documentation is in Chinese. Source available for noncommercial use.
 
 ## Start here
+
+- [Check important conclusions](references/self-check.md) Challenge an explanation, check shared evidence and coverage, and trace corrections to affected work.
+- [Table lookups](references/table-lookup.md) Check conditions, units, cell provenance, notes and downstream values for decisions based on tabular data.
 
 - [中文](README.md)
 - [English](README.en.md)
 - [Offline example](examples/quote.py) Run `python examples/quote.py` from this repository with Python 3.10+. Expect four PASS lines. Uses a temporary project.
 - [Agent workflow](SKILL.md) Host integration and task selection.
+- [Personal reflection](workflows/growth.md) Local, opt-in, separate from project rules.
 - [CLI reference](references/runtime.md) Commands, JSON input and state.
 - [MCP](references/mcp-runtime.md) Project binding and tool contracts.
 - [Evidence](docs/verification.md) Regression results, environment and scope.

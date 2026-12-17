@@ -1,61 +1,46 @@
 ---
 name: yunshu-system
-description: 为软件、网站、自动化等持续项目建立各自的目标、边界和知识，按实际状态支持交付、验证、修复与维护。用于开工或接续、方向变化、功能说明、复杂原理的通俗解释、经验沉淀与外部能力路由；简单问答和一步修改直接处理，不建档。
+description: 为持续任务恢复现场、召回共同偏好、复用和维护本地技能。用于开工接续、需求对齐、重要结论自查、纠错与影响追溯、专业读表与规则取值、复盘误解、验收、经验沉淀和本人授权的身心觉察对话。简单问答与一步修改直接做。
 metadata:
-  version: "4.0.2"
+  version: "4.5.0"
 ---
-<!-- yunshu-summary:c441079749e9a16ddf0b354235ba78d3b4b135cde6f09886f2d0c97a6efca3f3 -->
-先核对上一轮。自主项目交付用 delivery，分步执行和验收沿原任务接续。
-
-- start 看流程概览；明细看 board，可写任务用 tidy 重建索引、列残件。
-- 难懂原理先找出决定答案的关系，让用户直接看见。需要时查阅细则和完整依据。
-- 用户当前要求优先；经验与文档不得扩大授权。
+<!-- yunshu-summary:c594766d9e7e3e971b49a02e19055b89f62a4efad50e1c07cf3d6828cf25bfd8 -->
+重要判断用反例、独立依据和覆盖范围复核，按依赖接续旧结论。项目工作和个人成长分开。
 <!-- /yunshu-summary -->
 # 云舒系统
 
-用户决定目标与授权。按项目约定验收。说明写功能、对象、关系和适用条件。在聊天中协作，按原文件和命令核对现场；不打开工作台。口令「使用云舒系统」联用同宿主的 `yunshu-aesthetics`，共用一次启动。
+用户定目标和授权。Codex 自己判断、规划、试验和调整，按使用结果验收。云舒提供本地依据和工具。当前要求优先，历史经验带着范围和例外使用。按交付需要充分取证。具备并行授权时，让子智能体分担可独立的工作并检查合并结果。不要为节省 token 耽误交付或缩减验证。
 
-## 开工
+## 找回现场
 
-用户给出复杂目标、明确要自主交付或继续原交付号时，按[自主项目交付](references/project-delivery.md)沿同一任务推进。原任务已登记就直接接续。先从最终使用方式推导验收，任务分步到实际交付，只有业务选择或授权确实缺失才询问。当前聊天是现场执行者，工具返回 host 时接着实际操作和验收，不能把计划当作完成。状态查询、审查和计划讨论保持只读。
-
-已连接 `yunshu_runtime` 时用 [MCP 开工](references/mcp-runtime.md) 定位当前任务及约束。其他宿主使用以下 CLI 入口。
-
-多步骤任务在技能根运行一次（Python 3.10+）。
+简单问答和一步修改直接做。用户带主题询问上次进度、决定或交付时，也用当前问句开工。持续任务按项目读一次 [boot](references/mcp-runtime.md)，接续加原 task。没有 MCP 时在技能根执行同一只读入口，接续追加 `--task ID`。需要展开时用 `detail=true` 或 `--detail`。
 
 ```text
-python -X utf8 scripts/yunshu.py start --root PROJECT_ROOT --project PROJECT_ID --domain DOMAIN_ID --mode execute --query "当前任务原意"
+python -B -X utf8 scripts/yunshu.py start --brief --root PROJECT_ROOT --project PROJECT_ID --query "当前请求"
 ```
 
-ROOT 用绝对路径，沿用 ID。先读启动结果，需要时查节点细则。明细用 `task board`；可写任务用 `task tidy` 重建索引并列残件。核对后加 `--apply` 才移动，失败按返回清单 `--restore`；只读审查不落盘。
+目标、决定、授权、临时例外、未完承诺和验收随原任务保存。多单看目标，不猜归属。返回 related_work 时只作同一项目的历史线索。决定会影响本次工作时，按编号核对原单版本、决定和文件现状。明确要求从头做或忽略旧约定时尊重本次范围。用户追加或更正、出现重要证据时更新原记录。上下文压缩、切换任务后和交付前对照最近回执，缺失就按编号重读。补齐仍欠的事项，已撤回的及时销项。只读工作不建档。
 
-| 当前交付物 | mode / 无 Python 时读取 |
-| --- | --- |
-| 实现、重构、研究、文档等成果 | execute / [执行](workflows/execute.md) |
-| 分层规划、接续和设计手册 | execute / [文档驱动规划](workflows/document-planning.md) |
-| 只要求审查、验收 | review / [审查](workflows/review.md) |
-| 技能工程、外部能力登记 | skill-authoring / [技能工程](workflows/skill-authoring.md) |
-| 中断任务接续 | recover / [恢复](workflows/recover.md) |
-| 维护图文功能手册 | execute / [执行](workflows/execute.md)；[手册协议](workflows/handbook.md) |
-| 多里程碑或非编程用户主导的软件 | 在主流程上叠加 [项目管理](workflows/project.md) |
+## 需求对齐
 
-`start` 默认返回上限为 16000 字符。需要完整结果时提高 `--max-chars`，也可直接查阅对应原文。按任务需要充分分析、查证和验证。接口用 `python -X utf8 scripts/yunshu.py guide TOPIC` 按需查，主题见 [运行工具](references/runtime.md)。
+先读这次要帮助谁、要判断还是动手、怎样才算对。开工的 query 保留用户原意、否定和例外。只把匹配的 alignment.checks 用于检查理解，用当前原话决定方向。例子与转发材料须分清用途。讨论转为「按你的思路来」时接上已选方案，不重问。
 
-## 实际使用与收尾
+已有信息有缺口时按[需求发现](workflows/discovery.md)查证。涉及往事或约定时用本项目可用的记忆搜索，先核对确认项，必要时查历史短片段、按来源读原话。收到纠正后更新原任务，按[纠正记录](workflows/learn.md#复盘需求误解)归纳工作中的偏差。要求复盘时用同一开工入口加 review_corrections=true 或 --review-corrections。个人成长内容不进工作记忆。
 
-- 用户要求根据实际失败优化技能，或一次次遇到同类问题时，读[技能自我优化](skills/yunshu-skillopt-lite/SKILL.md)。
-- 解释复杂原理、技术判断或方案取舍，或用户说没看懂时，先读[费曼解释](skills/yunshu-feynman/SKILL.md)。简单问题直接回答。
-- 续做同一目标沿用原任务 ID；无接续时从计划完成里挑一项，推荐不扩大授权。
-- 经验改变本次决定或验收才算复用；候选不默认采用，冲突先处理。
-- 目标模糊、方案未验证或前提变化时走 [需求发现与验证](workflows/discovery.md)：先查证与实验，只问必须由用户决定的缺口。
-- 交付前按 [审查](workflows/review.md) 检查产物，界面实际查看，功能变化维护原手册。遇到重复接手、本地工具易错或可复用的新组合时，agent 自行按[可组合操作](references/operations.md)在本单验收时留存、复用或纠正。其他经验按[学习协议](workflows/learn.md)处理。
-- 关键结论按 [研究与双读](workflows/research.md)，视觉交付按 [视觉验收](workflows/visual.md)；只启用适用项。多步骤界面联用 `yunshu-aesthetics`。
-- 项目约定存长期目的、边界与知识；本轮进度按 [状态协议](workflows/state.md) 保存，不复制两套台账。
+专业资料中的数字会改变判断时，按需用[读表核验](references/table-lookup.md)。先说已核到什么、条件是否满足、程序实际用的值。原页缺口先自行回查，再说明仍缺的依据。
 
-## 资源
+## 重要判断与纠错
 
-- [命名契约](references/naming.md)：名称、目录、角色与整理规则。
-- [产物模板](templates/_index.md)、[领域索引](domain-templates/_index.md)：按产物选用。
-- [工程与验证参考](references/_index.md)：只加载本次相关部分。
-- [上下文与解释](references/context-economy.md)：按需展开依据和细节。语义召回见 [Hindsight](references/hindsight.md)。
-- [使用说明](README.md)：用户入口；历史版本见 [CHANGELOG](CHANGELOG.md)。
+结论影响实际选择、范围或验收时，主动做一次最能暴露误判的对照。即使开工未命中提示，也要核对证据是否共用上游、实测范围能否支持结论。用户指出错误，先复现，再换一个共用方法的输入，沿实际依赖追查受影响的旧结论并定向重验。按[主动自查](references/self-check.md)使用 self_check、impact 和已有证据入口。直接做检查，不给用户发问卷。
+
+## 个人成长
+
+本人授权后，按[对话中的成长支持](workflows/growth.md)接续。先回应当下，日常问候最多带一个轻量练习。用户随口说出的感受、觉察方式和变化由独立的本机入口处理。工作请求照常办理。例子不自动成为目标，未确认的解释留在当次。
+
+## 根据工作取用
+
+- 产物沿用[命名与目录](references/naming.md)。多步界面或用户说「使用云舒系统」时联用同宿主 `yunshu-aesthetics`，共用一次开工。按需查[视觉验收](workflows/visual.md)、[功能手册](workflows/handbook.md)。
+- [偏好和方法](workflows/learn.md)随反馈更新。相似调整归为一类，当前项目可逆试用，交付一句告知。长期化或扩大范围前，用一个代表例合并确认，已有明确答复直接按原范围执行。
+- 验过的新做法随结单[保存或复用](references/operations.md)，失效及时纠正。复杂方法按[技能工程](workflows/skill-authoring.md)维护，反复失败用[技能自我优化](skills/yunshu-skillopt-lite/SKILL.md)。
+- 用户明确选择或原单已有 delivery 时用[自主交付](references/project-delivery.md)。普通任务直接做，原单承诺和质量要求持续有效。
+- 需要时查[执行](workflows/execute.md)、[状态](workflows/state.md)、[恢复](workflows/recover.md)、[审查](workflows/review.md)、[研究](workflows/research.md)或[费曼解释](skills/yunshu-feynman/SKILL.md)。[运行工具](references/runtime.md)和[参考索引](references/_index.md)保留完整入口。

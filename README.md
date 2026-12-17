@@ -1,5 +1,5 @@
-<!-- yunshu-summary:5ec890d3d2e6391d8095a2cd3b4eaabe0d3946df6c7d1c0dc486e3908492e4d3 -->
-云舒 4.0.2 公开版。用离线报价单演示验证任务接续、拒绝旧写入、文件变化和恢复。含源码入口、实测数据与非商用条款。
+<!-- yunshu-summary:88f6b4a3fd0fef452b331aecc968dc19cda3ffb9170090e657df54252c2cac07 -->
+云舒 4.5.0。重要判断找反例，纠错按项目追溯实际影响。
 <!-- /yunshu-summary -->
 ![云舒 Yunshu，换个对话，接着做。Project memory for AI agents](docs/images/yunshu.jpg)
 
@@ -7,7 +7,17 @@
 
 # 云舒 Yunshu
 
-云舒把 **任务目标、下一步、验收条件和文件指纹** 记在项目里。换个对话，AI 可以沿原任务继续。文件被改过，它会指出哪一份需要重查。
+云舒把 **任务目标、决定、交付承诺和实测结果** 记在项目里。换个对话，AI 能找回还欠你的事和已经核对过的文件。怎么做由当前助手判断。
+
+**4.5.0** 对[重要判断主动自查](references/self-check.md)。复查反例、证据的共同来源和覆盖范围。纠错后按同一项目的实际版本追到需要重新验证的结论。
+
+**4.4.0** 在[专业表格取值](references/table-lookup.md)中分别核对原格、适用依据和实际采用值。资料不全时，保留已确定的部分。
+
+**4.3.1** 在开工时按问题主题找回本项目的已完成工作。问“上次的青橙导出模板进展怎么样了？”可看到历史目标、日期与原单编号。说“这次从头做”会跳过相关旧单。详见[开工与核对原单](references/mcp-runtime.md)。
+
+**4.3.0** 支持[随对话整理个人成长](workflows/growth.md)。授权范围内，当天第一次适合聊自己的时候，云舒给一个小练习，之后可以直接说感受。支持回看、更正、暂停和撤回。
+
+**4.2.0** 可按当前请求核对已记录的误解。说「最近你误解过我哪些要求」可查看[纠正与例外](workflows/learn.md#复盘需求误解)。[接续入口](references/mcp-runtime.md)按需要带出命名、审美和项目习惯。同类调整可在本项目试用，准备长期或跨项目使用时合并确认。[已验证的方法](references/operations.md)经独立复用后保存为项目技能。原有[自主交付](references/project-delivery.md)仍可按原编号继续。
 
 适合用 Codex 等编程助手持续做软件、网站和自动化的人。核心工具用 Python 标准库运行，项目记录保存在本地。
 
@@ -46,16 +56,17 @@ python examples/quote.py
 
 要让新会话找到云舒，可以把 `SKILL.md` 的位置写进项目给助手的说明。项目进度保存在 `.yunshu/`，建议将它加入项目的 `.gitignore`。分享代码前，保留自己的经验库、会话记录和配置在本机。
 
-## 云舒 4.0.2 实测
+## 云舒 4.5.0 实测
 
-**301 个不同的回归用例有通过记录。** 2026 年 12 月 13 日在 Windows 上通过 296 项，另 5 项需要符号链接权限，在断网 Linux 容器中单独补测，5 项均通过。
+**376 个不同的回归用例均通过。** 2026 年 12 月 17 日在 Windows 上通过 371 项。5 个需要符号链接权限的用例在断网 Linux 容器中补测通过。
 
-[按用例查看 301 条结果](docs/results.csv) · [复验环境与命令](docs/verification.md) · [测试代码](tests/)
+[按用例查看 376 条结果](docs/results.csv) · [复验环境与命令](docs/verification.md) · [测试代码](tests/)
 
 | 你想了解 | 从这里读 |
 | --- | --- |
 | AI 如何接手一个项目 | [技能入口](SKILL.md) · [执行流程](workflows/execute.md) |
 | 如何处理旧版本和文件变化 | [示例源码](examples/quote.py) · [命令行接口](references/runtime.md) |
+| 如何按项目选用第三方工具 | [登记 ESP32-S3 实验指南并试用](examples/esp-labs-web.md) |
 | 如何让宿主调用云舒 | [MCP 接口](references/mcp-runtime.md) · [服务端源码](scripts/yunshu_mcp.py) |
 | 如何记录个人偏好和项目经验 | [学习与撤销](workflows/learn.md) · [按项目管理](workflows/project.md) |
 | 如何分阶段交付和返工 | [自主交付](references/project-delivery.md) · [版本记录](CHANGELOG.md) |

@@ -593,7 +593,8 @@ def task_board_module():
 
 def task_board(args):
     return task_board_module().inspect(root_path(args.root), argparse.Namespace(**globals()),
-                         getattr(args, 'project', None), getattr(args, 'task', None))
+                         getattr(args, 'project', None), getattr(args, 'task', None),
+                         heads=getattr(args, 'review_heads', None))
 
 
 def task_prepare(args):
@@ -755,14 +756,20 @@ def merge_rejected(previous: list[dict], incoming: list[dict]) -> list[dict]:
     return merged
 
 
-def task_init(args) -> dict:
+def task_init(args, data=None) -> dict:
     root = root_path(args.root)
     require(root.is_dir(), "Project root must already exist.")
-    data = read_json(Path(args.input))
+    request = digest(data) if data is not None else None
+    if data is None:
+        data = read_json(Path(args.input))
     directory = task_dir(root, args.task)
     with locked(child(root, '.yunshu')):
         profile = project_module().current(root, project_api(), data.get('project'))
         with locked(directory):
+            if request and snapshot_files(directory):
+                first = snapshots(root, args.task)[0]
+                require(first.get("initial_request") == request, "Task already exists. Use boot to read its current version.")
+                return {**first, "mcp_replayed": True}
             require(not snapshot_files(directory), "Task already exists; use checkpoint or a new task ID.")
             state = {"schema": 1, "task": identifier(args.task), "root": str(root), "seq": 0, "parent": None,
                      "created_at": now(), "goal": text_field(data.get("goal"), "goal"),
@@ -772,7 +779,9 @@ def task_init(args) -> dict:
                      "summary": "Task initialized.", "next_action": data.get("next_action", "Frame the task and recall relevant experience."),
                      "authorization": optional_text(data.get("authorization", ""), "authorization"),
                      "learning": optional_text(data.get("learning", ""), "learning"),
-                     "artifacts": [], "verification": [], "acceptance_met": [], "decisions": [],
+                     "artifacts": [], "verification": [], "acceptance_met": [],
+                     "decisions": strings(data.get("decisions", []), "decisions"),
+                     "commitments": strings(data.get("remember", []), "remember"),
                      "rejected": rejected_entries(data.get("rejected", [])), "blockers": []}
             required = strings(data.get("evidence_required", []), "evidence_required")
             require(set(required) <= set(evidence_module().KINDS), "Unknown required evidence kind.")
@@ -790,6 +799,11 @@ def task_init(args) -> dict:
                 state['next_action'] = data.get('next_action', '核对当前目标、授权和前置条件，再选择开始。')
             if getattr(args, "delivery", None) is not None:
                 state["delivery"] = args.delivery
+            if request:
+                state.update(initial_request=request, summary=text_field(data["summary"], "summary"),
+                             blockers=strings(data.get("blockers", []), "blockers"))
+            if "planned_new_paths" in data:
+                update_path_tracking(root, args.task, state, data)
             state.update(state_seal(state))
             committed = save_snapshot(directory, state)
     return organized_commit(committed, root)
@@ -829,6 +843,7 @@ def checkpoint_operation(raw, phase, verification):
 
 def record_checkpoint_operation(state, args):
     operation = state["operation"]
+    published = {}
     discover = operation["action"] == "discover"
     card = operation_card(state, operation) if discover else None
     card_id = digest(card)[:24] if discover else operation["card"]
@@ -846,12 +861,18 @@ def record_checkpoint_operation(state, args):
         status = result["card"]["status"]
         require(status in ("candidate", "active"), f"Card is {status}. Review the recorded operation before reusing it.")
         outcome = {"status": status, "card": card_id}
+        if status == "active":
+            try:
+                published["project_skill"] = continuity_module().skill_file(
+                    project_api(), root_path(state["root"]), result["card"], publish=True)
+            except (YunshuError, OSError, ValueError) as exc:
+                published["skill_pending"] = str(exc)
     except (YunshuError, OSError, ValueError, KeyError, TypeError) as exc:
         # Delivery is durable. Its immutable input digest allows replaying just
         # this idempotent library write without creating another task snapshot.
         outcome = {"status": "pending", "card": card_id, "error": str(exc),
                    "retry": "Resolve the reported error and repeat the same checkpoint input with the same library."}
-    return {**state, "operation_learning": outcome}
+    return {**state, "operation_learning": outcome, **published}
 
 
 def task_checkpoint(args) -> dict:
@@ -1002,6 +1023,30 @@ def update_path_tracking(root, task, state, data):
                 + "、".join(unregistered) + "。核对落点后，用 step 或 task checkpoint 更新计划。")
 
 
+def open_commitments(previous, data):
+    """Only an explicit, exact resolution can retire a promise from an earlier turn."""
+    pending = previous.get("commitments", [])
+    added = strings(data.get("remember", []), "remember")
+    resolved = set(strings(data.get("resolve", []), "resolve"))
+    require(resolved.issubset(pending), "resolve must match an open commitment. Recover current commitments.")
+    require(resolved.isdisjoint(added), "Cannot remember and resolve the same commitment together.")
+    return list(dict.fromkeys(item for item in [*pending, *added] if item not in resolved))
+
+
+def continuity_module():
+    spec = importlib.util.spec_from_file_location("yunshu_continuity", Path(__file__).with_name("continuity.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def alignment_module():
+    spec = importlib.util.spec_from_file_location("yunshu_alignment", Path(__file__).with_name("alignment.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def commit_checkpoint(root, args, data, *, delivery=None):
     with locked(child(root, '.yunshu')), locked(task_dir(root, args.task)):
         history = snapshots(root, args.task)
@@ -1017,6 +1062,8 @@ def commit_checkpoint(root, args, data, *, delivery=None):
             replay = next((row for row in history if row.get("mcp_request") == mcp_request), None)
             if replay is not None:
                 verify_drift(root, replay)
+                if replay.get("operation"):
+                    replay = record_checkpoint_operation(replay, args)
                 return {**replay, "mcp_replayed": True}
             require(previous["phase"] != "done",
                     "The task is already complete. Use its original receipt or start a new task.")
@@ -1073,6 +1120,12 @@ def commit_checkpoint(root, args, data, *, delivery=None):
                 record["evidence_kind"] = kind
             verification.append({**record, "result": item["result"], "method": text_field(item.get("method"), "method")})
         met = strings(data.get("acceptance_met", []), "acceptance_met")
+        # Progress-only updates can retain proof for exactly the same inputs.
+        # A changed artifact or receipt must never inherit a passing result.
+        if (phase != "done" and delivery is None and "verification" not in data
+                and "acceptance_met" not in data and previous["verification"]
+                and artifacts == previous["artifacts"] and not drift_issues(root, previous)):
+            verification, met = previous["verification"], previous["acceptance_met"]
         authorization = optional_text(data.get("authorization", previous.get("authorization", "")), "authorization")
         learning = optional_text(data.get("learning", previous.get("learning", "")), "learning")
         if "learning" not in data:
@@ -1093,7 +1146,9 @@ def commit_checkpoint(root, args, data, *, delivery=None):
         if "gate_receipt" in data:
             require(phase == "done" and gate_policy, "gate_receipt requires a configured gate and a done checkpoint.")
         blockers = strings(data.get("blockers", previous.get("blockers", [])), "blockers")
+        commitments = open_commitments(previous, data)
         if phase == "done":
+            require(not commitments, "Unresolved commitments / 仍有承诺待核对：" + "、".join(commitments))
             require(artifacts and verification and all(v["result"] == "pass" for v in verification),
                     "Completion requires deliverable artifacts and passing verification evidence files.")
             require(set(met) == set(previous["acceptance"]), "Completion requires all acceptance criteria to be verified.")
@@ -1112,9 +1167,14 @@ def commit_checkpoint(root, args, data, *, delivery=None):
                  "discovery_stage": stage,
                  "verification": verification, "acceptance_met": met,
                  "decisions": strings(data.get("decisions", previous["decisions"]), "decisions"),
+                 "commitments": commitments,
                  "rejected": merge_rejected(previous.get("rejected", []), rejected_entries(data.get("rejected", []))),
                  "blockers": blockers}
         state.pop("snapshot")
+        state.pop("feedback", None)
+        state.pop("initial_request", None)
+        if "feedback" in data or state.get("trial_notice"):
+            continuity_module().record(project_api(), root, args, state, data.get("feedback", []))
         if delivery is not None:
             state["delivery"] = delivery
         for key in ("operation", "operation_request", "gate_receipt", "gate_project_snapshot", "mcp_request"):
@@ -1191,6 +1251,9 @@ def task_recover(args) -> dict:
                 copied.pop("gate_project_snapshot", None)
                 copied.pop("mcp_request", None)
                 copied.pop("delivery", None)
+                copied.pop("feedback", None)
+                copied.pop("initial_request", None)
+                copied.pop("trial_notice", None)
                 copied.pop("path_tracking", None)
                 copied.pop("path_audit", None)
                 copied.update(state_seal(copied))
@@ -1635,13 +1698,23 @@ def learn_recall(args, state: dict | None = None) -> dict:
     return result
 
 
-TRIAL_RULE = ("trial 是未验证的候选经验，不是默认规则。明显适用当前任务时可以试用，并在计划中注明“试用候选”；"
-              "不适用就忽略。试用后按学习协议把真实结果作为证据补给该卡；用户明确认可效果时可凭一次成功加用户原话晋升。"
-              "trial 不得覆盖用户当前要求、有效偏好或有效经验。")
+TRIAL_RULE = ("trial 是可试用的候选方法，不是默认规则。核对适用条件和例外，采用后用实测结果补证。"
+              "当前要求、有效偏好和有效经验优先。")
 
 
 def start(args) -> dict:
     """Read one workflow and one catalog; bound output without cutting a rule in half."""
+    if getattr(args, "brief", False):
+        import boot
+        require(args.root, "start --brief requires --root.")
+        result = boot.run(project_api(), args)
+        require(len(render_result(result, compact=True)) <= args.max_chars,
+                "Increase --max-chars to read the complete handoff. No partial rules returned.")
+        return result
+    require(not getattr(args, "review_corrections", False), "Use start --brief with --review-corrections.")
+    require(not getattr(args, "recheck", None), "Use start --brief with --recheck.")
+    require(not (getattr(args, "task", None) or getattr(args, "detail", False)),
+            "Use start --brief with --task or --detail.")
     require(args.max_chars > 0 and args.limit > 0 and args.external_limit >= 0 and args.trial_limit >= 0,
             "Budgets and limits must be positive.")
     require(args.query.strip(), "Supply the current task as --query.")
@@ -1699,9 +1772,21 @@ def start(args) -> dict:
     if unavailable:
         result["external_unavailable"] = unavailable
     if project_context is not None:
+        for card in result["experience"]:
+            if card["type"] == "workflow" and card["scope"] == "project:" + args.project:
+                try:
+                    skill_file = continuity_module().skill_file(project_api(), project_root, state["cards"][card["id"]])
+                    if skill_file:
+                        card["skill"] = skill_file
+                except (YunshuError, OSError, ValueError) as exc:
+                    card["skill_unavailable"] = str(exc)
+    if getattr(args, "board", None):
+        result["matched_preferences"] = [c["id"] for c in matched["cards"] if c["type"] == "preference"]
+    if project_context is not None:
         result['project_context'] = project_context
-        result['task_board'] = task_board_module().compact(task_board(argparse.Namespace(root=args.root, project=args.project, task=None)))
-        if args.mode == 'recover':
+        result['task_board'] = getattr(args, 'board', None) or task_board_module().compact(
+            task_board(argparse.Namespace(root=args.root, project=args.project, task=None)))
+        if args.mode == 'recover' and not getattr(args, 'board', None):
             result['task_lookup'] = task_list(argparse.Namespace(root=args.root, project=args.project, phase=None, limit=5, offset=0))
     if "memory" in matched:
         result["memory"] = matched["memory"]
@@ -1835,6 +1920,13 @@ def node_command(args) -> dict:
                 parent=state['snapshot'] if state else None, goal=state['goal'] if state else None,
                 current_phase=phase, project_context=project_context,
                 blockers=state.get('blockers', []) if state else [],
+                decisions=state.get('decisions', []) if state else [],
+                commitments=state.get('commitments', []) if state else [],
+                domains=state.get('domains', []) if state else [],
+                verification=state.get('verification', []) if state else [],
+                acceptance_met=state.get('acceptance_met', []) if state else [],
+                resume_digest=inspection.get('resume_digest'),
+                delivery='delivery' in state if state else False,
                 rejected=state.get('rejected', []) if state else [],
                 inspection=inspection.get('inspection'),
                 acceptance=state['acceptance'] if state else [], authorization=state.get('authorization') if state else None,
@@ -1921,6 +2013,11 @@ def parser() -> argparse.ArgumentParser:
     startup = groups.add_parser("start", help="Bounded startup: one workflow, all applicable preferences, matching active experience")
     startup.add_argument("--mode", choices=("execute", "review", "skill-authoring", "recover"), default="execute")
     startup.add_argument("--library", help="Override the configured shared library")
+    startup.add_argument("--brief", action="store_true", help="Offline Codex handoff with decisions, commitments and applicable tools")
+    startup.add_argument("--task", help="Existing project task to resume with --brief")
+    startup.add_argument("--review-corrections", action="store_true", help="Review project corrections on request with --brief")
+    startup.add_argument("--recheck", action="append", help="Trace an affected project-relative file with --brief. Repeat per file.")
+    startup.add_argument("--detail", action="store_true", help="Expand all matching guidance and diagnostics with --brief")
     startup.add_argument("--project", required=True, help="Existing stable project ID, not a task ID")
     startup.add_argument('--root', help='Explicit project root: read its long-lived context without creating or updating anything')
     startup.add_argument("--domain", action="append", help="Domain ID; repeat for multiple domains")
@@ -2006,9 +2103,9 @@ def parser() -> argparse.ArgumentParser:
     listing.add_argument('--offset', type=int, default=0)
     listing.set_defaults(function=task_list)
     for name, function, help_text in [
-        ("init", task_init, "Input: goal, acceptance[], project, domains[], optional next_action, authorization, learning, evidence_required[] (claims/reading/visual/discovery), discovery_stage (prototype/delivery; default delivery), rejected[{option,reason, optional revisit_when}]"),
+        ("init", task_init, "Input: goal, acceptance[], project, domains[], optional next_action, authorization, decisions[], remember[], planned_new_paths[], learning, evidence_required[] (claims/reading/visual/discovery), discovery_stage (prototype/delivery; default delivery), rejected[{option,reason, optional revisit_when}]"),
         ("plan", task_init, "Record an unstarted planned task; same input as init, optional priority 0-100. Does not execute or authorize it."),
-        ("checkpoint", task_checkpoint, "Input: parent, phase, summary, next_action, artifacts[], verification[{artifact,method,result, optional evidence_kind}], acceptance_met[], optional decisions[], rejected[{option,reason, optional revisit_when}] (append-only), blockers[], authorization, learning (nonempty for done), evidence_required[], discovery_stage, optional resumed_from (task recover ticket), planned_new_paths[] (register before business writes). A configured completion gate requires the task gate ID in gate_receipt. On done optionally report one operation: {action:discover,key,triggers[],instruction,exceptions[],artifact} or {action:reuse,card,artifact}. artifact must be a passing verification file."),
+        ("checkpoint", task_checkpoint, "Input: parent, phase, summary, next_action, artifacts[], verification[{artifact,method,result, optional evidence_kind}], acceptance_met[], optional decisions[], remember[], resolve[], feedback[], rejected[{option,reason, optional revisit_when}] (append-only), blockers[], authorization, learning (nonempty for done), evidence_required[], discovery_stage, optional resumed_from (task recover ticket), planned_new_paths[] (register before business writes). A configured completion gate requires the task gate ID in gate_receipt. On done optionally report one operation: {action:discover,key,triggers[],instruction,exceptions[],artifact} or {action:reuse,card,artifact}. artifact must be a passing verification file."),
         ("recover", task_recover, "Validate immutable history and current artifact hashes before recovery"),
         ("inspect", task_recover, "Read verified history and diagnose all stale bindings; never accepts them as current evidence"),
     ]:

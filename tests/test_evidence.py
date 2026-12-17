@@ -254,3 +254,171 @@ class EvidenceTests(unittest.TestCase):
         self.task("checkpoint", "t1", {"parent": start["snapshot"], "phase": "verify", "summary": "Inspect",
                   "next_action": "Deliver", "artifacts": ["unrelated.txt"], "verification": [
                       {"artifact": receipt["receipt"], "evidence_kind": "visual", "result": "pass", "method": "viewed"}]}, ok=False)
+
+    def volume(self, *, raw="32.00", with_note=False):
+        data = self.claims()
+        lines = ["| 系列 | A | B |", "| 型号 | 小 | 大 | 小 | 大 |",
+                 "| 标称量 L | 20 | 40 | 20 | 40 |",
+                 f"| 可用量 L | 0 | 32.00 | 10 | {raw} |", "〔1〕有附件时需另扣占用体积。"]
+        self.file("official.txt", "\n".join(lines))
+        data["tables"] = [dict(id="capacity", source="official",
+                               headers=[dict(line=1, spans=[2, 2]), dict(line=2)],
+                               rows=[3, 4], complete=True)]
+        ref = self.reference("official", lines[3], 4)
+        claim = data["claims"][0]
+        claim.update(statement="可用量的原始读数为 32.00 L。", evidence=[ref],
+                     lookup=dict(table="capacity", where={"系列":"B", "型号":"大"},
+                                 measure="可用量", unit="L", value="32.00", column=4))
+        if with_note:
+            claim["evidence"].append(dict(self.reference("official", lines[4], 5),
+                                          context="〔1〕", applies=True, reason="本件装有附件"))
+        return data
+
+    def assess(self, data, state, *, passing=False):
+        report = self.capture(data)
+        self.assertEqual(report["passed"], passing, report)
+        item = report["lookups"]["limit"]
+        self.assertEqual(item["state"], state, item)
+        self.check(report["receipt"], ok=passing)
+        return item
+
+    def test_coordinate_binds_object_unit_conditions_and_even_equal_values(self):
+        data = self.volume()
+        self.assertEqual(self.assess(data, "verified", passing=True)["column"], 4)
+        for changes, state in [
+            (dict(column=2), "column_mismatch"), (dict(value="40"), "value_mismatch"),
+            (dict(value="32"), "value_mismatch"), (dict(unit="mL"), "measure_unverified"),
+            (dict(measure="剩余量"), "measure_unverified"), (dict(where={"系列": "A"}), "missing_condition"),
+            (dict(where={"系列": "B", "型号": "中"}), "not_listed")]:
+            item = copy.deepcopy(data)
+            item["claims"][0]["lookup"].update(changes)
+            self.assess(item, state)
+        item["tables"][0]["complete"] = False
+        self.assess(item, "not_extracted")
+        data["claims"][0]["evidence"] = [self.reference("official", "| 标称量 L | 20 | 40 | 20 | 40 |", 3)]
+        self.assess(data, "row_unverified")
+
+    def test_human_reading_uses_source_and_blocks_a_different_asserted_number(self):
+        data = self.volume()
+        hit = self.assess(data, "verified", passing=True)
+        self.assertIn("可用量原表读数为 32.00 L", hit["reading"])
+        self.assertIn("第 4 个数据列", hit["reading"])
+        for wrong in ("40 L", "132.00 L", "-32.00 L", "32.00 Lbs"):
+            data["claims"][0]["statement"] = f"可用量是 {wrong}。"
+            reply = self.capture(data)
+            self.assertFalse(reply["passed"])
+            self.assertIn("32.00 L", reply["lookups"]["limit"]["reading"])
+            self.check(reply["receipt"], ok=False)
+
+    def test_merged_cells_and_unknowns_do_not_authorize_substitution(self):
+        data = self.volume()
+        data["tables"][0]["headers"][0]["spans"] = [1, 3]
+        self.assess(data, "ambiguous")
+        data["tables"][0]["headers"][0]["spans"] = [3, 2]
+        self.assess(data, "layout_conflict")
+        for raw in ("", "—", "(0)", "≤2.5", "4–6"):
+            data = self.volume(raw=raw)
+            data["claims"][0]["lookup"]["value"] = "0"
+            self.assertEqual(self.assess(data, "symbol" if raw else "blank")["raw"], raw)
+        for raw in ("0", "-0.01", "+1.5"):
+            data = self.volume(raw=raw)
+            data["claims"][0]["lookup"]["value"] = raw
+            data["claims"][0]["statement"] = f"可用量原始读数为 {raw} L。"
+            self.assertEqual(self.assess(data, "verified", passing=True)["value"], raw)
+
+    def test_marker_alone_is_not_a_note_and_missing_context_keeps_the_cell(self):
+        data = self.volume(raw="32.00〔1〕", with_note=True)
+        self.assess(data, "verified", passing=True)
+        ref = data["claims"][0]["evidence"][1]
+        ref["applies"] = False
+        self.assertFalse(self.assess(data, "verified", passing=True)["context"]["〔1〕"]["applies"])
+        ref.update(quote="〔1〕", line_start=4, line_end=4)
+        self.assertEqual(self.assess(data, "missing_note")["raw"], "32.00〔1〕")
+        ref.update(line_start=5, line_end=5)
+        self.assess(data, "missing_note")
+        data = self.volume()
+        data["tables"][0]["requires"] = ["对象"]
+        self.assertEqual(self.assess(data, "missing_context")["raw"], "32.00")
+        duplicate = copy.deepcopy(data)
+        quotes = duplicate["claims"][0]["evidence"]
+        quotes.append(dict(quotes[0], context="对象", applies=True, reason="误将数据本身作说明"))
+        self.assess(duplicate, "missing_context")
+        data["claims"][0]["evidence"].append(dict(self.reference("official", "〔1〕有附件时需另扣占用体积。", 5),
+                                                  context="对象", applies=False, reason="项目判定不适用"))
+        self.assess(data, "inapplicable")
+
+    def test_optional_unknown_and_legacy_receipts(self):
+        old = self.capture(self.claims())
+        self.assertNotIn("lookups", old)
+        self.check(old["receipt"])
+        data = self.volume(raw="—")
+        data["claims"][0].update(required=False, status="unknown")
+        report = self.capture(data)
+        self.assertEqual(report["unresolved"], [dict(id="limit",status="unknown")])
+        self.assertEqual(report["lookups"]["limit"]["state"], "symbol")
+        self.check(report["receipt"])
+        del data["claims"][0]["lookup"]
+        self.capture(data, ok=False)
+
+    def test_original_and_actual_consumer_are_both_bound(self):
+        import hashlib
+        data = self.volume()
+        data["sources"][0]["original"] = "original.bin"
+        src = self.file("original.bin", b"version one")
+        sha = hashlib.sha256(src.read_bytes()).hexdigest()
+        data["tables"][0]["source_sha256"] = sha
+        record = dict(data["claims"][0]["lookup"], source_sha256=sha)
+        data["claims"][0]["lookup"]["readback"] = "used.json"
+        for changed in [{"value":"40"}, {"measure":"标称量"}, {"column":2}, {"unit":"mL"},
+                        {"where":{"型号":"大"}}, {"source_sha256":"other"}, {"context":{"extra":True}}]:
+            self.file("used.json", json.dumps({**record, **changed}))
+            self.assess(data, "readback_mismatch")
+        used = self.file("used.json", json.dumps(record))
+        report = self.capture(data)
+        self.assertTrue(report["passed"])
+        self.check(report["receipt"])
+        used.write_text("{}", encoding="utf-8")
+        self.assertIn("drift", self.check(report["receipt"], ok=False)["error"])
+        used.write_text(json.dumps(record), encoding="utf-8")
+        src.write_bytes(b"version two")
+        self.assertIn("drift", self.check(report["receipt"], ok=False)["error"])
+        self.assess(data, "source_changed")
+
+    def test_receipt_cannot_use_a_secondary_table_with_an_unrelated_primary_quote(self):
+        data = self.volume()
+        data["sources"][0]["type"] = "secondary"
+        self.file("notes.txt", "See table 4.")
+        data["sources"].append(dict(data["sources"][0], id="manual", artifact="notes.txt", type="primary"))
+        data["claims"][0]["evidence"].append(self.reference("manual", "See table 4."))
+        report = self.capture(data)
+        self.assertFalse(report["passed"])
+        self.check(report["receipt"], ok=False)
+
+    def test_independent_header_witness_catches_consistent_transcription_errors(self):
+        data = self.volume()
+        witness = {"headers": [{"cells": ["系列","A","B"],"spans":[2,2]},
+                               {"cells":["型号","小","大","小","大"]}],
+                   "rows": [["标称量 L","20","40","20","40"], ["可用量 L","0","32.00","10","32.00"]]}
+        self.file("manual.json", json.dumps(witness))
+        data["tables"][0]["reference"] = "manual.json"
+        good = self.capture(data)
+        self.check(good["receipt"])
+        data["claims"][0]["lookup"]["where"] = {"系列":"B", "型亏":"大"}
+        path = self.root / "official.txt"
+        original = path.read_bytes()
+        path.write_bytes(original.replace("型号".encode(), "型亏".encode()))
+        self.assess(data, "reference_conflict")
+        path.write_bytes(original)
+        data["claims"][0]["lookup"]["where"] = {"系列":"B", "型号":"大"}
+        for value in ("可用量 mL", "实用量 L"):
+            wrong = copy.deepcopy(witness)
+            wrong["rows"][1][0] = value
+            self.file("manual.json", json.dumps(wrong))
+            self.assess(data, "reference_conflict")
+        wrong = copy.deepcopy(witness)
+        wrong["rows"][1][2] = "3 2.00"
+        self.file("manual.json", json.dumps(wrong))
+        self.assess(data, "reference_conflict")
+        self.assertIn("drift", self.check(good["receipt"], ok=False)["error"])
+        self.file("manual.json", json.dumps(witness))
+        self.check(good["receipt"])

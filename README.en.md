@@ -1,5 +1,5 @@
-<!-- yunshu-summary:8064aecabb9f4c1a1cea351d06f67781a4fff1a471ccb5454ca629910500450e -->
-English overview, four offline checks for agent handoffs, regression evidence, and license.
+<!-- yunshu-summary:c636e8be9784f3bd3334d024a357ae74c48de289f685117eab953e1f31f9317c -->
+Yunshu 4.5.0 features, offline checks for agent handoffs, test results and license.
 <!-- /yunshu-summary -->
 ![Yunshu. Project memory for AI agents.](docs/images/yunshu.jpg)
 
@@ -8,6 +8,10 @@ English overview, four offline checks for agent handoffs, regression evidence, a
 # Yunshu
 
 Yunshu gives an AI coding assistant a way to pick up a project in a new conversation. It records the goal, acceptance criteria, next action and fingerprints of tracked files in the project. When files change, the assistant can see which ones need another look.
+
+## What changed in 4.5.0
+
+[Check a conclusion](references/self-check.md) against a counterexample, spot shared evidence and trace findings affected by a changed input. [Table lookups](references/table-lookup.md) preserve the selected column, measurement, conditions and notes. [Project handoffs](references/mcp-runtime.md) surface relevant completed work, while the [optional growth workflow](workflows/growth.md) keeps personal notes separate and requires consent.
 
 ## Try breaking a handoff
 
@@ -44,9 +48,11 @@ In the next session, try this request in the same project.
 
 Project history lives in `.yunshu/`. Keep it, your personal library and local settings private. The repository ships the core skill, CLI, MCP server, templates and tests. Host plugins and model services are configured separately. The optional autonomous builder sends inputs to a configured model and runs checks in pinned Docker images.
 
+[Optional example](examples/esp-labs-web.md) · Register an external ESP32-S3 lab guide in a separate library, check when it appears and remove it after the trial.
+
 ## Evidence and entry points
 
-**301 distinct regression tests passed across two environments** on December 13, 2026. Windows passed 296. Five symlink tests skipped on Windows passed in a network-disabled Linux container. [Results by test](docs/results.csv) · [Reproduction](docs/verification.md)
+**376 distinct regression tests passed across two environments** on December 17, 2026. Windows passed 371. Five symlink tests skipped on Windows passed in a network-disabled Linux container. [Results by test](docs/results.csv) · [Reproduction](docs/verification.md)
 
 [CLI reference](references/runtime.md) · [MCP server](scripts/yunshu_mcp.py) · [Project delivery](references/project-delivery.md) · [Changelog](CHANGELOG.md)
 

@@ -26,9 +26,24 @@ VERIFY = {
         "required": ["artifact", "method", "result"], "additionalProperties": False,
     },
 }
-CHANGE = {**BASE, "parent": TEXT, "summary": TEXT, "next_action": TEXT,
-          "artifacts": TEXTS, "verification": VERIFY, "blockers": TEXTS, "resumed_from": TEXT}
+OPERATION = {
+    "type": "object", "additionalProperties": False,
+    "properties": {"action": {"enum": ["discover", "reuse"]}, "artifact": TEXT, "card": TEXT,
+                   "key": TEXT, "triggers": TEXTS, "instruction": TEXT, "exceptions": TEXTS},
+    "required": ["action", "artifact"],
+}
+FEEDBACK = {"type": "array", "items": {
+    "type": "object", "additionalProperties": False,
+    "properties": {"action": {"enum": list(core.continuity_module().EVENTS)}, "group": TEXT,
+                   "change": TEXT, "example": TEXT, "triggers": TEXTS, "card": TEXT,
+                   "issue": {"enum": list(core.continuity_module().ALIGNMENT_TYPES)}, "exclude": TEXTS},
+    "required": ["action", "group"],
+}}
+CHANGE = {**BASE, "parent": TEXT, "summary": TEXT, "next_action": TEXT, "feedback": FEEDBACK,
+          "artifacts": TEXTS, "verification": VERIFY, "blockers": TEXTS, "resumed_from": TEXT,
+          "decisions": TEXTS, "remember": TEXTS, "resolve": TEXTS}
 CHANGE_REQUIRED = ["root", "project", "task", "parent", "summary", "next_action"]
+INITIAL = {"goal": TEXT, "acceptance": TEXTS, "authorization": TEXT, "domains": TEXTS}
 
 
 def tool(name, description, properties, required, readonly=False):
@@ -39,17 +54,20 @@ def tool(name, description, properties, required, readonly=False):
 
 
 TOOLS = {row["name"]: row for row in (
-    tool("boot", "读取云舒的开工或接续状态。按 compact 返回的 detail_required 决定是否先用 detail=true 读完整约束。",
+    tool("boot", "按项目读目标、决定、未履行承诺、偏好与可用技能。问过往交付或进展用原问句查 related_work，按 task 核对原单，接续传原 task。重要结论看 self_check。纠错时查看 impact，已知受影响文件可用 recheck 传项目相对路径列表。专业资料取值时看 table-lookup。用户要求复盘项目误解时传 review_corrections=true。detail_required 为真时加 detail=true 取完整依据。",
          {**BASE, "query": TEXT, "domain": TEXTS, "mode": {"enum": ["execute", "review", "recover", "skill-authoring"]},
-          "detail": {"type": "boolean"}}, ["root", "project", "query"], True),
-    tool("step", "按指定父快照保存已有任务的进展，重复提交同一个请求可读回原回执。",
-         {**CHANGE, "phase": {"enum": ["frame", "plan", "execute", "verify", "deliver", "blocked"]},
-           "planned_new_paths": TEXTS},
+          "detail": {"type": "boolean"}, "recheck": TEXTS, "review_corrections": {"type": "boolean"}}, ["root", "project", "query"], True),
+    tool("growth", "仅限本工作区本人日常对话。传 root 和本轮用户原文 text，帮忙整理明确自述、按日接续、查看、更正或撤回。工作任务不用。session、turn、hook_event_name 仅供宿主钩子。",
+         {"root": TEXT, "text": TEXT, "session": TEXT, "turn": TEXT,
+          "hook_event_name": {"enum": ["UserPromptSubmit"]}}, ["root", "text"]),
+    tool("step", "首次用 parent=new、phase=frame、goal 和 acceptance 保存目标。续做传当前版本。remember 追加承诺，resolve 销项，decisions 是当前决定全表，feedback 记录偏好或用户纠正过的误解，按 issue 区分。",
+         {**CHANGE, **INITIAL, "phase": {"enum": ["frame", "plan", "execute", "verify", "deliver", "blocked"]},
+           "planned_new_paths": TEXTS, "acceptance_met": TEXTS},
          [*CHANGE_REQUIRED, "phase"]),
     tool("gate", "在已登记的任务上运行项目配置的 unittest 或 node:test，使用固定的离线 Docker 镜像。",
          {**BASE, "parent": TEXT, "artifacts": TEXTS}, ["root", "project", "task", "parent", "artifacts"]),
-    tool("close", "提交原任务的当前版本和验收。启用项目门禁时提供与当前产物匹配的回执。",
-         {**CHANGE, "acceptance_met": TEXTS, "learning": TEXT, "gate_receipt": TEXT},
+    tool("close", "核对承诺和验收。可附 operation，用通过的证据登记项目方法 discover 或复验 reuse。原请求重放可补写学习。",
+         {**CHANGE, "acceptance_met": TEXTS, "learning": TEXT, "gate_receipt": TEXT, "operation": OPERATION},
          [*CHANGE_REQUIRED, "artifacts", "verification", "acceptance_met", "learning"]),
     tool("delivery", "自主交付。start 传目标 goal 与稳定请求编号 request。status 查原单。其余操作用 task 与最新 parent。register、record、recheck 的 payload 是本次操作的 JSON 字符串。advance 只推进一步。",
          {**BASE, "parent":TEXT,"goal":TEXT,"request":TEXT,"payload":TEXT,
@@ -89,15 +107,29 @@ def root_for(value, allowed):
 
 
 def response(state):
-    return {key: state[key] for key in
+    result = {key: state[key] for key in
             ("task", "phase", "parent", "snapshot", "summary", "next_action", "resume_digest",
-             "organization_warning", "path_tracking", "path_audit")
+             "organization_warning", "path_tracking", "path_audit", "commitments", "decisions",
+             "blockers", "operation_learning", "project_skill", "skill_pending", "trial_notice")
             if key in state}
+    if state["phase"] in ("frame", "verify", "blocked") or state.get("feedback"):
+        current = "\n".join([state["goal"], state["summary"], *state["acceptance"]])
+        advice = core.evidence_module().review_module("self_check").plan(current)
+        if advice:
+            result["self_check"] = advice
+    return result
 
 
-def handle(name, values, allowed, image, node_image=None):
+def handle(name, values, allowed, image, node_image=None, meta=None):
     core.require(isinstance(name, str) and name in TOOLS, "Unknown tool.")
+    if name == "growth" and isinstance(values, dict) and values.get("hook_event_name") == "UserPromptSubmit":
+        text = values.get("text")
+        if not isinstance(text, str) or not text.strip() or len(text) > 16000:
+            return {}
     validate(values, TOOLS[name]["inputSchema"])
+    if name == "growth":
+        import growth
+        return growth.codex(values, meta, allowed)
     root = root_for(values["root"], allowed)
     project = core.identifier(values["project"])
     task = values.get("task")
@@ -124,9 +156,18 @@ def handle(name, values, allowed, image, node_image=None):
     if name == "boot":
         args = argparse.Namespace(root=str(root), project=project, task=task, query=values["query"],
                                   mode=values.get("mode", "execute"), domain=values.get("domain", []),
-                                  detail=values.get("detail", False))
+                                  detail=values.get("detail", False), recheck=values.get("recheck", []),
+                                  review_corrections=values.get("review_corrections", False))
         return boot.run(core, args)
     task = core.identifier(task)
+    if name == "step" and values["parent"] == "new":
+        core.require(values["phase"] == "frame" and values.get("goal") and values.get("acceptance"),
+                     "New task requires phase=frame, goal and acceptance.")
+        core.require(not {"artifacts", "verification", "acceptance_met", "resumed_from", "resolve", "feedback"} & values.keys(),
+                     "Save progress against an existing snapshot.")
+        state = core.task_init(argparse.Namespace(root=str(root), task=task), data=values)
+        return {**response(state), "replayed": state.get("mcp_replayed", False)}
+    core.require(not INITIAL.keys() & values.keys(), "Initial fields require a new task.")
     head = core.snapshots(root, task)[-1]
     core.require(head["project"] == project, "Task belongs to another Yunshu project.")
     if name == "gate":
@@ -205,7 +246,7 @@ def serve(allowed, image, node_image=None):
             initialized = True
             selected = params["protocolVersion"] if params["protocolVersion"] in VERSIONS else VERSIONS[0]
             result = {"protocolVersion": selected, "capabilities": {"tools": {}},
-                      "serverInfo": {"name": "yunshu-runtime", "version": "3.4.8"}}
+                      "serverInfo": {"name": "yunshu-runtime", "version": "4.5.0"}}
         elif method == "ping":
             result = {}
         elif not initialized:
@@ -215,7 +256,7 @@ def serve(allowed, image, node_image=None):
             result = {"tools": list(TOOLS.values())}
         elif method == "tools/call":
             try:
-                value = handle(params.get("name"), params.get("arguments", {}), allowed, image, node_image)
+                value = handle(params.get("name"), params.get("arguments", {}), allowed, image, node_image, params.get("_meta"))
                 result = {"content": [{"type": "text", "text": json.dumps(value, ensure_ascii=False, separators=(",", ":"))}]}
             except (core.YunshuError, OSError, ValueError, KeyError, TypeError, RuntimeError) as error:
                 result = {"isError": True, "content": [{"type": "text", "text": str(error)}]}

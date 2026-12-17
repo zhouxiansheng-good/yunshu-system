@@ -1,6 +1,6 @@
 interface:
   display_name: "云舒"
-  short_description: "让项目保有自己的目标与知识，按实际状态支持交付、修复和长期维护"
-  default_prompt: "使用 $yunshu-system，先认识这个项目的目标与现状，提供适量支持，验证成果并留下可接续的知识。"
+  short_description: "找回项目承诺与偏好，按需协作，也可在授权后接续个人成长对话"
+  default_prompt: "使用 $yunshu-system 找回项目现场和我们的约定，自己决定做法，验完后记下值得复用的方法。"
 policy:
   allow_implicit_invocation: true

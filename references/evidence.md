@@ -1,4 +1,4 @@
-<!-- yunshu-summary:9a3add7934e8393df9c5385bc86b9d008851246bdae077f263fc392460fbb9bb -->
+<!-- yunshu-summary:7249acec8891564045cc7da469dcaab75353cd0271771cbf4d9b1db05a583bea -->
 把研究、阅读、画面和需求判断连接到真实文件，防止文件变化后仍沿用旧结论。
 
 - 引文指向原文位置，视觉检查先绑定版本，再实际渲染并查看。
@@ -29,9 +29,11 @@ capture 返回 receipt、seal、kind、passed、problems；**退出码 0 表示�
 - sources 的 id 唯一。artifact 是保存的原文文本；原始文件与提取文本不同可加 original 绑定原文件。origin 为真实 URL/文档标识，date 为实际日期或明确 unknown，type 为 primary/secondary，independence 为实际原始来源组（同源转载同组）。
 - claims 的 id 和断言应唯一；statement 需写明适用版本/条件，required 为是否影响完成，status 为 supported/disputed/unknown。完全重复的断言拒绝；语义去重由 AI 负责。
 - evidence 引用 source、relation（supports/contradicts）、quote、line_start/line_end（保存文本的 1 起始闭区间）、locator（原文页码/章节）。quote 必须逐字出现在指定行范围内。
-- supported 必须有支持引文；required 的 supported 还需 primary 来源。min_independent_sources 默认为 1，可按关键断言提高。脚本按声明组计数，AI 检查实际独立性。
+- supported 要有直接支持引文，required 的 supported 还需要主来源。min_independent_sources 默认 1。按组名、原件摘要、来源标识和已声明的共用方法归并。按[主动自查](self-check.md)核对每个对象的独立来源数与实际反例。旧证据若仅靠重复来源或越过实测范围而通过，重验时需补证。
 - 有相反证据而仍 supported 时，resolution.reason 解释适用性/版本/取舍，resolution.sources 包含所有引用来源 ID。脚本只查填写与覆盖，AI 判断解释是否充分。
 - required 的 disputed/unknown 导致 passed=false；非关键未知保留在 unresolved，交付必须披露。不能临时降低 required 或伪造原始来源来通过。
+
+涉及同单位不同对象、合并表头、跨页或附注时，按[表格取数与采用](table-lookup.md)给 claims 增加 tables 和逐条 lookup。旧引文按原约定核对。
 
 ## reading：两份原始阅读与比较
 

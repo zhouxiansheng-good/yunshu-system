@@ -1,0 +1,28 @@
+{
+  "name": "esp-labs-web",
+  "kind": "tool",
+  "location": "https://github.com/agharsallah/esp-labs-web",
+  "summary": "ESP32-S3 中文实验指南与配套示例固件",
+  "use_when": "用户想在 ESP32-S3 上查找硬件实验、模拟器、串口或显示示例。",
+  "avoid_when": "其他板型或仅处理电脑网络、网页样式、蓝牙耳机等常规问题。",
+  "invoke": "按需读作者的实验指南，找到课号后从同一作者的 esp-labs 仓库核对实际示例。",
+  "triggers": [
+    "ESP32-S3",
+    "ESP32S3",
+    "ESP32 S3",
+    "DevKitC-1",
+    "esp-labs-web"
+  ],
+  "exclude": [
+    "不用 esp-labs-web",
+    "不要用 esp-labs-web",
+    "只改网页"
+  ],
+  "modes": [
+    "execute",
+    "review",
+    "recover"
+  ],
+  "basis": "已核对 esp-labs-web f6450458 与 esp-labs 72f1fc1f 的中文第 02 课、模拟开关和对应 main.cpp。",
+  "license": "上游两个项目各自保留 MIT 许可。"
+}

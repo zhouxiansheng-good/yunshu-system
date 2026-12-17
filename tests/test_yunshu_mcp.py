@@ -158,7 +158,7 @@ class StdioTests(unittest.TestCase):
         self.assertEqual(preinit["error"]["code"], -32000)
         self.initialize(client)
         tools = {item["name"]: item for item in client.request("tools/list")["result"]["tools"]}
-        self.assertEqual(set(tools), {"boot", "step", "gate", "close", "delivery"})
+        self.assertEqual(set(tools), {"boot", "step", "gate", "close", "delivery", "growth"})
         self.assertTrue(tools["boot"]["annotations"]["readOnlyHint"])
         self.assertIn("parent", tools["close"]["inputSchema"]["required"])
         boot = self.call(client, "boot", self.boot())

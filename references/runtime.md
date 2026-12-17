@@ -1,4 +1,4 @@
-<!-- yunshu-summary:3e543cdb1e2b76149b6a8c44d773581467104f13f1670e1baaa627b5ce8115a7 -->
+<!-- yunshu-summary:c6b0aac17bd3e94b1da657cae22ed6ce1309b8d100f4e788d0821ea8d5930c12 -->
 云舒本地命令的查询手册。需要哪个动作，就用 guide 读取对应章节。
 
 - 任务记录负责接续与验收，计划和三类目录仍以原快照为准；名称按 naming.md 的契约读写。
@@ -15,9 +15,11 @@
 
 ## 精简启动与共享库
 
+Codex 日常入口是 [boot](mcp-runtime.md)。本地等价调用为 `start --brief --root PROJECT --project ID --query "本次要求"`。接续加 `--task TASK --mode recover`，必要时加 `--detail`。这一视图只读、离线，按当前任务取用偏好、项目级试用与能力。相同项目里的多个目标各自保留。用户要查看已记下的误解时，给 start --brief 加 --review-corrections，参看[项目纠正记录](mcp-runtime.md#查当前理解和复盘纠正)。查结论受影响范围时给 start --brief 加 --recheck PATH，详见[主动自查](self-check.md)。完整旧版接口如下。
+
 命令见 [命令速查](#命令速查自动生成)。
 
-一次读取库，返回选中流程全文、全部适用有效偏好（不依赖触发词）、最多五条匹配的有效经验。排序稳定，不含时间戳、来源历史或全库。mode 可选 execute/review/skill-authoring/recover；这是模型按任务作出的路由选择，不是脚本理解了自然语言。相同上下文中已消费过的流程不再调用 start 重复注入。
+一次读取库，返回选中流程的概览、全部适用有效偏好和匹配的有效经验。没有概览时返回去掉摘要和节点标记块的正文。偏好不依赖触发词，经验默认最多五条，可用 `--limit` 调整。排序稳定，不含时间戳、来源历史或全库。mode 可选 execute/review/skill-authoring/recover，由模型按任务选择。需要核对细则时，按 `workflow.path` 读原文或用 `node --root PROJECT --task TASK_ID --level detail` 展开原任务当前节点。
 
 start、node、learn recall 和 evidence check 只读，不创建目录、状态或经验卡；只读审查也能使用。写入发生于 task init/checkpoint、显式恢复分叉、learn capture/reuse/promote/deprecate 及 evidence begin/capture。严格禁止文件修改的任务不调用写入命令。
 
@@ -83,7 +85,7 @@ python -X utf8 scripts/yunshu.py memory --help
 python -X utf8 scripts/yunshu.py naming [--root ROOT]
 python -X utf8 scripts/yunshu.py node --root ROOT [--task TASK] [--node NODE] [--level LEVEL]
 python -X utf8 scripts/yunshu.py project --help
-python -X utf8 scripts/yunshu.py start [--mode MODE] [--library LIBRARY] --project PROJECT [--root ROOT] [--domain DOMAIN] --query QUERY [--limit LIMIT] [--max-chars MAX_CHARS] [--memory-config MEMORY_CONFIG] [--offline] [--external-limit EXTERNAL_LIMIT] [--trial-limit TRIAL_LIMIT]
+python -X utf8 scripts/yunshu.py start [--mode MODE] [--library LIBRARY] [--brief] [--task TASK] [--review-corrections] [--recheck RECHECK] [--detail] --project PROJECT [--root ROOT] [--domain DOMAIN] --query QUERY [--limit LIMIT] [--max-chars MAX_CHARS] [--memory-config MEMORY_CONFIG] [--offline] [--external-limit EXTERNAL_LIMIT] [--trial-limit TRIAL_LIMIT]
 python -X utf8 scripts/yunshu.py task --help
 ```
 
@@ -154,6 +156,8 @@ python scripts/yunshu.py learn recall --library LIBRARY --project PROJECT_ID --d
 默认不返回候选。检查候选复用或合并时加 `--include-candidates`，仍必须以返回 status 区分成熟度。除非确有评审需要，不读取整个 library.json。
 
 ## 任务状态
+
+普通任务的 init 可同时给 decisions、remember 和 planned_new_paths。checkpoint 可用 remember 追加承诺，用 resolve 按原文销项，decisions 提交当前全表。项目内的 [feedback](../workflows/learn.md#偏好怎样随合作调整) 与 [操作学习](operations.md) 沿用同一份快照。省略承诺、决定和阻塞项时保留原值。启动与恢复时读回，写入端核对父版本。
 
 已声明生产依赖的项目可用 [artifact plan / run](artifact-pipeline.md) 选择受影响的构建和验证步骤。
 

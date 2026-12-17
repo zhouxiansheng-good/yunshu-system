@@ -141,6 +141,9 @@ def resume_packet(state: dict) -> dict:
     packet["verification"] = [{k: v.get(k) for k in ("path", "result", "evidence_kind") if k in v}
                               for v in packet.get("verification") or []]
     packet["rejected"] = [dict(entry) for entry in packet.get("rejected") or []]
+    # Old snapshots predate commitments. Their recorded tickets must still replay.
+    if "commitments" in state:
+        packet.update({key: state[key] for key in ("summary", "decisions", "commitments")})
     if "path_tracking" in state:
         packet["path_tracking"] = state["path_tracking"]
     return packet
